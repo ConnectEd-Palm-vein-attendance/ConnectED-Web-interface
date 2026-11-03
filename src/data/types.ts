@@ -4,7 +4,7 @@
 
 export type AttendanceStatus = 'PRESENT' | 'LATE' | 'ABSENT'
 export type CaptureMethod = 'PALM_VEIN' | 'QR' | 'AUTHORISED_MANUAL'
-export type Role = 'HEAD_TEACHER' | 'CLASS_TEACHER' | 'COUNSELLOR' | 'ADMIN'
+export type Role = 'SYSTEM_ADMIN' | 'SCHOOL_ADMIN' | 'HEAD_TEACHER' | 'CLASS_TEACHER' | 'COUNSELLOR'
 export type ConsentStatus = 'GRANTED' | 'DECLINED' | 'PENDING'
 export type ReasonCode = 'ILLNESS' | 'FAMILY' | 'WEATHER' | 'UNKNOWN'
 
@@ -12,6 +12,9 @@ export interface School {
   school_id: string
   name: string
   county: string
+  /** where the school sits on the map; names match the geoBoundaries data */
+  constituency?: string
+  ward?: string
 }
 
 export interface Teacher {

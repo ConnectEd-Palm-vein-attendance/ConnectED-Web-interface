@@ -5,10 +5,9 @@ import { useSession } from '../state/session'
 import { Card, Loaded, PageHead, useApi } from '../components/ui'
 import { pct } from '../lib/format'
 
-const meta = getMeta()
-
 export default function Classes() {
   const { session, rules } = useSession()
+  const meta = getMeta(session.schoolId)
   const q = useApi(['report', session, rules], () => getTermReport(session, rules))
   return (
     <>

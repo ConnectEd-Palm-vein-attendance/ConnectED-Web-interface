@@ -5,6 +5,7 @@ import type {
   CaptureMethod,
   ConsentStatus,
   Dataset,
+  School,
   Device,
   IdTrial,
   ReasonCode,
@@ -35,7 +36,8 @@ function mulberry32(seed: number) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296
   }
 }
-const rand = mulberry32(20261030)
+// reseeded per school at the start of generateDataset, so each school is deterministic
+let rand = mulberry32(20261030)
 const between = (lo: number, hi: number) => lo + rand() * (hi - lo)
 const int = (lo: number, hi: number) => Math.floor(between(lo, hi + 1))
 const pick = <T,>(xs: readonly T[]): T => xs[Math.floor(rand() * xs.length)]
@@ -91,6 +93,34 @@ const GIRLS = ['Achieng', 'Wanjiru', 'Nyambura', 'Akinyi', 'Chebet', 'Wambui', '
 const BOYS = ['Otieno', 'Kamau', 'Mwangi', 'Kiprono', 'Omondi', 'Njoroge', 'Barasa', 'Wafula', 'Kibet', 'Mutua', 'Ochieng', 'Kimani', 'Juma', 'Hassan', 'Brian', 'Kevin', 'Dennis', 'Collins', 'Felix', 'Victor', 'Ian', 'Samuel', 'Baraka', 'Tumaini', 'Emmanuel', 'Kipchumba', 'Mutiso', 'Musa', 'Jabari', 'Simba']
 const SURNAMES = ['Otieno', 'Kamau', 'Wanjiku', 'Mwangi', 'Odhiambo', 'Kiprop', 'Chepkemoi', 'Mutiso', 'Wekesa', 'Njoroge', 'Onyango', 'Kariuki', 'Maina', 'Ndung’u', 'Owino', 'Rotich', 'Kosgei', 'Muriuki', 'Gitau', 'Nyaga', 'Simiyu', 'Juma', 'Ali', 'Kilonzo', 'Musyoka', 'Omondi', 'Chege', 'Wairimu', 'Achola', 'Langat']
 
+/** Per-school knobs, so schools differ in size, absence level and scanner health. */
+interface Profile {
+  seed: number
+  learnersPerClass: [number, number]
+  /** multiplies each learner's absence propensity */
+  absence: number
+  admissionStart: number
+  /** one phone whose palm scanner degrades mid-term (fallback rate jumps) */
+  fault: { device: string; from: string } | null
+}
+const PROFILES: Record<string, Profile> = {
+  'SCH-0001': { seed: 20261030, learnersPerClass: [38, 46], absence: 1, admissionStart: 2140, fault: { device: 'DEV-G3', from: '2026-09-14' } },
+  'SCH-0002': { seed: 7731, learnersPerClass: [30, 38], absence: 1.3, admissionStart: 3100, fault: null },
+  'SCH-0003': { seed: 4417, learnersPerClass: [44, 52], absence: 0.82, admissionStart: 4100, fault: { device: 'DEV-G5', from: '2026-09-21' } },
+  'SCH-0004': { seed: 9023, learnersPerClass: [26, 34], absence: 1.12, admissionStart: 5100, fault: null },
+  'SCH-0005': { seed: 1180, learnersPerClass: [40, 48], absence: 0.95, admissionStart: 6100, fault: { device: 'DEV-G1', from: '2026-10-05' } },
+}
+
+function teachersFor(school_id: string): Teacher[] {
+  if (school_id === 'SCH-0001') return TEACHERS
+  const initial = () => String.fromCharCode(65 + int(0, 25))
+  const name = () => `${pick(['Ms', 'Mr'])} ${initial()}. ${pick(SURNAMES)}`
+  return [
+    { teacher_id: 'TCH-00', name: `Head teacher · ${initial()}. ${pick(SURNAMES)}` },
+    ...[1, 2, 3, 4, 5, 6].map((g) => ({ teacher_id: `TCH-0${g}`, name: name() })),
+  ]
+}
+
 const TEACHERS: Teacher[] = [
   { teacher_id: 'TCH-00', name: 'Head teacher · R. Mutua' },
   { teacher_id: 'TCH-01', name: 'Ms A. Wekesa' },
@@ -125,11 +155,11 @@ interface Sim {
   prevAbsent: boolean
 }
 
-function makeStudents(): Sim[] {
+function makeStudents(profile: Profile): Sim[] {
   const sims: Sim[] = []
-  let adm = 2140
+  let adm = profile.admissionStart
   for (const c of CLASSES) {
-    const n = int(38, 46)
+    const n = int(profile.learnersPerClass[0], profile.learnersPerClass[1])
     for (let i = 0; i < n; i++) {
       const sex = chance(0.5) ? 'F' : 'M'
       const consentRoll = rand()
@@ -149,7 +179,7 @@ function makeStudents(): Sim[] {
         : between(0.01, 0.03)
       sims.push({
         persona,
-        base,
+        base: base * profile.absence,
         prevAbsent: false,
         student: {
           student_id: `STU-${hex(6)}`,
@@ -176,7 +206,6 @@ function seasonFactor(date: string) {
   return 1
 }
 const EMERGING_FROM = '2026-10-05'
-const SCANNER_FAULT = { device: 'DEV-G3', from: '2026-09-14' } // fallback rate jumps on this phone
 
 interface DeviceProfile {
   online: number
@@ -200,15 +229,19 @@ function reasonFor(date: string): ReasonCode {
   return wet ? 'WEATHER' : 'FAMILY'
 }
 
-export function generateDataset(): Dataset {
-  const sims = makeStudents()
+export function generateDataset(school: School): Dataset {
+  const profile = PROFILES[school.school_id]
+  if (!profile) throw new Error(`Unknown school ${school.school_id}`)
+  rand = mulberry32(profile.seed)
+  const teachers = teachersFor(school.school_id)
+  const sims = makeStudents(profile)
   const schoolDays: Record<string, string[]> = {}
   for (const t of TERMS) schoolDays[t.term_id] = schoolDaysFor(t)
 
   const records: AttendanceRecord[] = []
   const syncLog: SyncLogDay[] = []
   const audit: AuditEvent[] = []
-  const school_id = 'SCH-0001'
+  const school_id = school.school_id
 
   const allDays = TERMS.flatMap((t) => schoolDays[t.term_id])
   for (const date of allDays) {
@@ -216,7 +249,7 @@ export function generateDataset(): Dataset {
       const device = DEVICES.find((d) => d.class_id === cls.class_id)!
       const prof = DEVICE_PROFILE[device.device_id]
       const fallback =
-        device.device_id === SCANNER_FAULT.device && date >= SCANNER_FAULT.from ? 0.19 : prof.fallback
+        profile.fault && device.device_id === profile.fault.device && date >= profile.fault.from ? 0.19 : prof.fallback
       // One connectivity outcome per phone per day: either it has signal during
       // morning register, or the whole day's queue waits for the next window.
       const online = chance(prof.online)
@@ -317,7 +350,7 @@ export function generateDataset(): Dataset {
     audit.push({
       id: `AUD-${hex(8)}`,
       at: toEatIso(at + 60_000),
-      actor: TEACHERS.find((t) => t.teacher_id === r.marked_by)!.name,
+      actor: teachers.find((t) => t.teacher_id === r.marked_by)!.name,
       role: 'CLASS_TEACHER',
       action: 'ATTENDANCE_CORRECTED',
       target: `${sim.student.first_name} ${sim.student.last_name} (${sim.student.admission_no})`,
@@ -332,8 +365,8 @@ export function generateDataset(): Dataset {
       audit.push({
         id: `AUD-${hex(8)}`,
         at: toEatIso(eatMs(at, 10, int(0, 59))),
-        actor: 'System administrator',
-        role: 'ADMIN',
+        actor: 'School administrator',
+        role: 'SCHOOL_ADMIN',
         action: 'CONSENT_RECORDED',
         target: `${s.first_name} ${s.last_name} (${s.admission_no})`,
         detail: s.consent === 'GRANTED' ? 'Guardian consent to palm-vein enrolment recorded' : 'Guardian declined palm-vein enrolment, learner uses QR card',
@@ -343,8 +376,8 @@ export function generateDataset(): Dataset {
       audit.push({
         id: `AUD-${hex(8)}`,
         at: toEatIso(eatMs(s.enrolled_at, 11, int(0, 59))),
-        actor: 'System administrator',
-        role: 'ADMIN',
+        actor: 'School administrator',
+        role: 'SCHOOL_ADMIN',
         action: 'PALM_ENROLLED',
         target: `${s.first_name} ${s.last_name} (${s.admission_no})`,
         detail: 'Template stored on enrolment device; only student_id leaves the device',
@@ -356,7 +389,7 @@ export function generateDataset(): Dataset {
     {
       id: `AUD-${hex(8)}`,
       at: toEatIso(eatMs('2026-08-24', 9, 12)),
-      actor: TEACHERS[0].name,
+      actor: teachers[0].name,
       role: 'HEAD_TEACHER',
       action: 'THRESHOLD_CHANGED',
       target: 'Absence rule · recent absences',
@@ -365,7 +398,7 @@ export function generateDataset(): Dataset {
     {
       id: `AUD-${hex(8)}`,
       at: toEatIso(eatMs('2026-05-11', 14, 30)),
-      actor: TEACHERS[0].name,
+      actor: teachers[0].name,
       role: 'HEAD_TEACHER',
       action: 'THRESHOLD_CHANGED',
       target: 'Absence rule · term attendance',
@@ -373,11 +406,11 @@ export function generateDataset(): Dataset {
     },
   )
   const denied: [string, string, string][] = [
-    ['2026-09-03', TEACHERS[2].name, 'Requested Grade 5 roster: not assigned to class'],
-    ['2026-09-17', TEACHERS[4].name, 'Requested learner history outside assigned class'],
+    ['2026-09-03', teachers[2].name, 'Requested Grade 5 roster: not assigned to class'],
+    ['2026-09-17', teachers[4].name, 'Requested learner history outside assigned class'],
     ['2026-10-01', 'Unknown client', 'Token for another school_id: request rejected'],
-    ['2026-10-14', TEACHERS[6].name, 'Tried to open capture diagnostics: role not permitted'],
-    ['2026-06-09', TEACHERS[1].name, 'Requested Grade 3 roster: not assigned to class'],
+    ['2026-10-14', teachers[6].name, 'Tried to open capture diagnostics: role not permitted'],
+    ['2026-06-09', teachers[1].name, 'Requested Grade 3 roster: not assigned to class'],
   ]
   for (const [d, who, detail] of denied) {
     audit.push({
@@ -406,8 +439,8 @@ export function generateDataset(): Dataset {
 
   return {
     generated_note: 'Synthetic data: no real learners, staff or school.',
-    school: { school_id, name: 'Mwangaza Primary School', county: 'Sample county' },
-    teachers: TEACHERS,
+    school,
+    teachers,
     classes: CLASSES,
     students: sims.map((s) => s.student),
     terms: TERMS,

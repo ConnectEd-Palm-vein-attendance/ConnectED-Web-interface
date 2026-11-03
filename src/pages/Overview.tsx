@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import { Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { getOverview, type DayPoint } from '../data/api'
+import { can } from '../data/roles'
 import { useSession } from '../state/session'
 import { axisProps, Card, ChartCard, Loaded, PageHead, Tile, Tip, useApi } from '../components/ui'
 import { fmtDay, fmtLong, fmtShort, pct, pctTicks, pp, REASON_LABEL } from '../lib/format'
@@ -112,7 +113,7 @@ export default function Overview() {
                       return (
                         <div className="bar-row" key={c.class_id}>
                           <span>
-                            {session.role === 'CLASS_TEACHER' || session.role === 'HEAD_TEACHER' || session.role === 'ADMIN' ? (
+                            {can(session.role, 'classes') ? (
                               <Link className="learner-name" to={`/classes/${c.class_id}`}>
                                 {c.name}
                               </Link>

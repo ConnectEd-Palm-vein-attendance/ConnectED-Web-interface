@@ -1,9 +1,12 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
-import type { Session } from '../data/api'
-import { DEFAULT_RULES, type AbsenceRules, type FollowUp } from '../data/rules'
-import type { Role } from '../data/types'
+import { getMeta, type Session } from '../data/api'
+import { SCHOOLS } from '../data/schools'
+import { DEFAULT_RULES, sanitizeRules, type AbsenceRules, type FollowUp } from '../data/rules'
+import { useAuth } from './auth'
 
-// Browser storage holds only per-viewer conveniences for this prototype (chosen role,
+const THEMES = ['system', 'light', 'dark']
+
+// Browser storage holds only per-viewer conveniences for this prototype (term,
 // theme, a draft of the rules). In the real platform rules and follow-up status are
 // shared state and belong on the server.
 function load<T>(key: string, fallback: T): T {
@@ -25,7 +28,8 @@ function save(key: string, value: unknown) {
 export type Theme = 'system' | 'light' | 'dark'
 
 interface Prefs {
-  role: Role
+  /** only used by system administrators, who can view any school */
+  schoolId: string
   termId: string
   theme: Theme
 }
@@ -33,8 +37,8 @@ interface Prefs {
 interface Ctx {
   session: Session
   prefs: Prefs
-  setRole: (r: Role) => void
   setTerm: (t: string) => void
+  setSchool: (id: string) => void
   setTheme: (t: Theme) => void
   rules: AbsenceRules
   setRules: (r: AbsenceRules) => void
@@ -44,11 +48,19 @@ interface Ctx {
 
 const SessionContext = createContext<Ctx | null>(null)
 
+/** Must render inside a signed-in area: the session is the signed-in account plus view prefs. */
 export function SessionProvider({ children }: { children: ReactNode }) {
-  const [prefs, setPrefs] = useState<Prefs>(() =>
-    load<Prefs>('ce.prefs', { role: 'HEAD_TEACHER', termId: 'T3-2026', theme: 'system' }),
-  )
-  const [rules, setRulesState] = useState<AbsenceRules>(() => load('ce.rules', DEFAULT_RULES))
+  const { user } = useAuth()
+  if (!user) throw new Error('SessionProvider needs a signed-in user')
+  const [prefs, setPrefs] = useState<Prefs>(() => {
+    const p = load<Prefs>('ce.prefs', { schoolId: SCHOOLS[0].school_id, termId: 'T3-2026', theme: 'system' })
+    return {
+      schoolId: SCHOOLS.some((x) => x.school_id === p.schoolId) ? p.schoolId : SCHOOLS[0].school_id,
+      termId: getMeta().terms.some((t) => t.term_id === p.termId) ? p.termId : 'T3-2026',
+      theme: THEMES.includes(p.theme) ? p.theme : 'system',
+    }
+  })
+  const [rules, setRulesState] = useState<AbsenceRules>(() => sanitizeRules(load('ce.rules', DEFAULT_RULES)))
   const [followUps, setFollowUps] = useState<Record<string, FollowUp>>(() => load('ce.followups', {}))
 
   useEffect(() => save('ce.prefs', prefs), [prefs])
@@ -72,17 +84,22 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<Ctx>(
     () => ({
-      session: { role: prefs.role, termId: prefs.termId, teacherClassId: 'CLS-G5' },
+      session: {
+        role: user.role,
+        schoolId: user.role === 'SYSTEM_ADMIN' ? prefs.schoolId : (user.schoolId ?? SCHOOLS[0].school_id),
+        userSchoolId: user.schoolId,
+        termId: prefs.termId,
+        teacherClassId: user.classId ?? 'CLS-G5' },
       prefs,
-      setRole: (role) => setPrefs((p) => ({ ...p, role })),
       setTerm: (termId) => setPrefs((p) => ({ ...p, termId })),
+      setSchool: (schoolId) => setPrefs((p) => ({ ...p, schoolId })),
       setTheme: (theme) => setPrefs((p) => ({ ...p, theme })),
       rules,
       setRules,
       followUps,
       setFollowUp,
     }),
-    [prefs, rules, setRules, followUps, setFollowUp],
+    [user, prefs, rules, setRules, followUps, setFollowUp],
   )
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>
 }

@@ -3,15 +3,16 @@ import { Link } from 'react-router-dom'
 import { Download, Search } from 'lucide-react'
 import { getMeta, listFlags } from '../data/api'
 import type { FollowUp } from '../data/rules'
+import { can } from '../data/roles'
 import { useSession } from '../state/session'
 import { Card, Loaded, PageHead, StatusLegend, Strip, Tile, useApi } from '../components/ui'
 import { downloadCsv, fmtDay, fmtLong, pct } from '../lib/format'
 
-const meta = getMeta()
 const FOLLOW_LABEL: Record<FollowUp, string> = { NEW: 'New', CONTACTED: 'Guardian contacted', RESOLVED: 'Resolved' }
 
 export default function EarlyWarning() {
   const { session, rules, followUps, setFollowUp } = useSession()
+  const meta = getMeta(session.schoolId)
   const q = useApi(['flags', session, rules], () => listFlags(session, rules))
   const [search, setSearch] = useState('')
   const [cls, setCls] = useState('ALL')
@@ -19,7 +20,7 @@ export default function EarlyWarning() {
   const [fu, setFu] = useState<'ALL' | FollowUp>('ALL')
 
   const term = meta.terms.find((t) => t.term_id === session.termId)!
-  const canEditRules = session.role === 'HEAD_TEACHER' || session.role === 'ADMIN'
+  const canEditRules = can(session.role, 'rules')
   const showClassFilter = session.role !== 'CLASS_TEACHER'
 
   const filtered = useMemo(() => {

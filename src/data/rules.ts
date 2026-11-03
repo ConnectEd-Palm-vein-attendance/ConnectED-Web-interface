@@ -19,6 +19,27 @@ export const DEFAULT_RULES: AbsenceRules = {
   termRateBelow: 90,
 }
 
+/** Allowed range per rule; the Rules page and stored values are both held to it. */
+export const RULE_LIMITS: Record<keyof AbsenceRules, [min: number, max: number]> = {
+  windowDays: [5, 30],
+  windowAbsences: [1, 15],
+  consecutive: [2, 10],
+  termRateBelow: [50, 99],
+}
+
+/** Coerce untrusted (e.g. localStorage) input into a valid rule set. */
+export function sanitizeRules(raw: unknown): AbsenceRules {
+  const src = typeof raw === 'object' && raw !== null ? (raw as Record<string, unknown>) : {}
+  const out = { ...DEFAULT_RULES }
+  for (const k of Object.keys(RULE_LIMITS) as (keyof AbsenceRules)[]) {
+    const v = Number(src[k])
+    if (Number.isFinite(v)) out[k] = Math.min(RULE_LIMITS[k][1], Math.max(RULE_LIMITS[k][0], Math.round(v)))
+  }
+  out.windowAbsences = Math.min(out.windowAbsences, out.windowDays)
+  out.consecutive = Math.min(out.consecutive, out.windowDays)
+  return out
+}
+
 export type Severity = 'HIGH' | 'WATCH'
 export type FollowUp = 'NEW' | 'CONTACTED' | 'RESOLVED'
 

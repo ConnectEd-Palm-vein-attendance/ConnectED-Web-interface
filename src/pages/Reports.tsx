@@ -4,8 +4,6 @@ import { useSession } from '../state/session'
 import { Card, Loaded, PageHead, Tile, useApi } from '../components/ui'
 import { downloadCsv, fmtLong, pct } from '../lib/format'
 
-const meta = getMeta()
-
 const KPI_DEFS: [string, string][] = [
   ['Attendance rate', '(Present + Late) ÷ learner-days marked, for the selected term.'],
   ['Learner-day', 'One learner on one school day with a register mark. Weekends, public holidays and half-term are excluded.'],
@@ -16,6 +14,7 @@ const KPI_DEFS: [string, string][] = [
 
 export default function Reports() {
   const { session, rules } = useSession()
+  const meta = getMeta(session.schoolId)
   const q = useApi(['report', session, rules], () => getTermReport(session, rules))
 
   return (

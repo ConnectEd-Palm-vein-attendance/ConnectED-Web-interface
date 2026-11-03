@@ -1,15 +1,15 @@
 import { Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { getCaptureQuality, getMeta } from '../data/api'
+import { can } from '../data/roles'
 import { useSession } from '../state/session'
 import { axisProps, Card, ChartCard, Denied, Loaded, PageHead, Swatch, Tile, Tip, useApi } from '../components/ui'
 import { fmtLong, fmtMinutes, fmtShort, fmtStamp, pct } from '../lib/format'
 
-const meta = getMeta()
-
 export default function CaptureSync() {
   const { session } = useSession()
+  const meta = getMeta(session.schoolId)
   const q = useApi(['capture', session], () => getCaptureQuality(session))
-  if (session.role !== 'ADMIN') return <Denied message="Capture and sync diagnostics are for administrators and the research team." />
+  if (!can(session.role, 'capture')) return <Denied message="Capture and sync diagnostics are for school and system administrators." />
 
   return (
     <>

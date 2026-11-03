@@ -1,23 +1,23 @@
 import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { getCaptureQuality } from '../data/api'
+import { getIdentification } from '../data/api'
+import { can } from '../data/roles'
 import { useSession } from '../state/session'
 import { axisProps, ChartCard, Denied, Loaded, PageHead, Swatch, Tile, Tip, useApi } from '../components/ui'
 import { pct } from '../lib/format'
 
 export default function Identification() {
   const { session } = useSession()
-  const q = useApi(['capture', session], () => getCaptureQuality(session))
-  if (session.role !== 'ADMIN') return <Denied message="Identification test results are for administrators and the research team." />
+  const q = useApi(['identification', session.role], () => getIdentification(session))
+  if (!can(session.role, 'identification')) return <Denied message="Identification test results are for system administrators and the research team." />
 
   return (
     <>
       <PageHead
         title="Identification tests"
-        sub="Model validation for the palm-vein matcher (MR-Model-Validation, NFR-05): how often it wrongly accepts or wrongly rejects a palm at a given match threshold."
+        sub="Model validation for the palm-vein matcher (MR-Model-Validation, NFR-05): how often it wrongly accepts or wrongly rejects a palm at a given match threshold. Results pool the trials from every school."
       />
       <Loaded q={q}>
-        {(c) => {
-          const id = c.identification
+        {(id) => {
           return (
             <>
               <div className="grid tiles">

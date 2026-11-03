@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Minus, Plus, RotateCcw } from 'lucide-react'
 import { listFlags } from '../data/api'
 import { DEFAULT_RULES, type AbsenceRules } from '../data/rules'
+import { can } from '../data/roles'
 import { useSession } from '../state/session'
 import { Card, Denied, PageHead, useApi } from '../components/ui'
 
@@ -28,7 +29,7 @@ export default function Rules() {
   const current = useApi(['flags', session, rules], () => listFlags(session, rules))
   const preview = useApi(['flags', session, draft], () => listFlags(session, draft))
 
-  if (session.role !== 'HEAD_TEACHER' && session.role !== 'ADMIN') return <Denied message="Only the head teacher or an administrator can change the absence rules." />
+  if (!can(session.role, 'rules')) return <Denied message="Only the head teacher or an administrator can change the absence rules." />
 
   const changed = JSON.stringify(draft) !== JSON.stringify(rules)
   const set = (k: keyof AbsenceRules, v: number) => {

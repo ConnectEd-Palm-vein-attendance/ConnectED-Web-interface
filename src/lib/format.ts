@@ -26,19 +26,26 @@ export const STATUS_LETTER = { PRESENT: 'P', LATE: 'L', ABSENT: 'A' } as const
 export const METHOD_LABEL = { PALM_VEIN: 'Palm vein', QR: 'QR card', AUTHORISED_MANUAL: 'Manual' } as const
 export const REASON_LABEL = { ILLNESS: 'Illness', FAMILY: 'Family', WEATHER: 'Weather', UNKNOWN: 'Not given' } as const
 
+function csvCell(c: string | number) {
+  if (typeof c !== 'string') return c
+  // Neutralise spreadsheet formulas (CSV injection) before quoting.
+  const safe = /^[=+\-@\t\r]/.test(c) ? `'${c}` : c
+  return /[",\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe
+}
 export function toCsv(rows: (string | number)[][]) {
-  return rows
-    .map((r) => r.map((c) => (typeof c === 'string' && /[",\n]/.test(c) ? `"${c.replace(/"/g, '""')}"` : c)).join(','))
-    .join('\n')
+  return rows.map((r) => r.map(csvCell).join(',')).join('\n')
 }
 export function downloadCsv(name: string, rows: (string | number)[][]) {
-  const blob = new Blob([toCsv(rows)], { type: 'text/csv;charset=utf-8' })
+  // BOM so Excel reads non-ASCII names as UTF-8.
+  const blob = new Blob(['﻿', toCsv(rows)], { type: 'text/csv;charset=utf-8' })
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url
   a.download = name
+  document.body.appendChild(a)
   a.click()
-  URL.revokeObjectURL(url)
+  a.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
 /** 0 Sun … 6 Sat for a yyyy-mm-dd date */

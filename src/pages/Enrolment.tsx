@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import { getEnrolment } from '../data/api'
+import { can } from '../data/roles'
 import { useSession } from '../state/session'
 import { Card, Denied, Loaded, PageHead, Swatch, Tile, useApi } from '../components/ui'
 import { pct } from '../lib/format'
@@ -14,7 +15,7 @@ const SEGMENTS = [
 export default function Enrolment() {
   const { session } = useSession()
   const q = useApi(['enrolment', session], () => getEnrolment(session))
-  if (session.role !== 'ADMIN') return <Denied message="Enrolment and consent records are for administrators only." />
+  if (!can(session.role, 'enrolment')) return <Denied message="Enrolment and consent records are for school and system administrators only." />
 
   return (
     <>
