@@ -1,10 +1,11 @@
+// Implements: FR-08
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { getClassRegister } from '../data/api'
 import { useSession } from '../state/session'
 import { axisProps, Card, ChartCard, Loaded, PageHead, StatusCell, StatusLegend, Swatch, Tip, useApi } from '../components/ui'
-import { fmtShort, pct, pctTicks, weekdayOf as weekday } from '../lib/format'
+import { fmtShort, pct, pctDown, pctTicks, weekdayOf as weekday } from '../lib/format'
 
 const RANGES = [
   { weeks: 2, label: '2 weeks' },
@@ -74,6 +75,7 @@ export default function ClassRegister() {
                           <Link className="learner-name" to={`/learners/${row.student.student_id}`}>
                             {row.student.last_name}, {row.student.first_name}
                           </Link>
+                          {row.student.left_on && <div className="muted small">Left {fmtShort(row.student.left_on)}</div>}
                         </td>
                         {r.days.map((d) => (
                           <td key={d} className={`c ${weekday(d) === 1 ? 'monday' : ''}`}>
@@ -81,7 +83,7 @@ export default function ClassRegister() {
                           </td>
                         ))}
                         <td className="r" style={{ color: row.termRate < 90 ? 'var(--absent-bd)' : undefined, fontWeight: row.termRate < 90 ? 700 : undefined }}>
-                          {pct(row.termRate, 0)}
+                          {pctDown(row.termRate)}
                         </td>
                         <td className="r">{row.absences}</td>
                       </tr>

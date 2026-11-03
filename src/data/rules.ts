@@ -1,4 +1,5 @@
-import type { AttendanceRecord, AttendanceStatus, SchoolClass, Student } from './types'
+// Implements: FR-07
+import type { AttendanceRecord, AttendanceStatus, MinimisedStudent, SchoolClass, Student } from './types'
 
 /** FR-07: configurable, rule-based (not ML) absence thresholds. */
 export interface AbsenceRules {
@@ -19,11 +20,16 @@ export const DEFAULT_RULES: AbsenceRules = {
   termRateBelow: 90,
 }
 
+/** Absence rules for each school, keyed by school_id. Each school sets its own; a school with no entry uses the defaults. */
+export type RulesBySchool = Record<string, AbsenceRules>
+export const rulesFor = (all: RulesBySchool, schoolId: string): AbsenceRules => all[schoolId] ?? DEFAULT_RULES
+
 export type Severity = 'HIGH' | 'WATCH'
 export type FollowUp = 'NEW' | 'CONTACTED' | 'RESOLVED'
 
 export interface Flag {
-  student: Student
+  /** minimised (no consent or enrolment fields) when the reader is a counsellor */
+  student: Student | MinimisedStudent
   className: string
   termRate: number // 0–100
   windowAbsences: number
@@ -71,7 +77,7 @@ export function evaluate(
   if (windowAbsences >= rules.windowAbsences)
     reasons.push(`${windowAbsences} absences in last ${rules.windowDays} days`)
   if (longest >= rules.consecutive) reasons.push(`${longest} days absent in a row`)
-  if (termRate < rules.termRateBelow) reasons.push(`Term attendance ${termRate.toFixed(0)}%`)
+  if (termRate < rules.termRateBelow) reasons.push(`Term attendance ${(Math.floor(termRate * 10) / 10).toFixed(1)}%`) // rounded down: 89.96 never reads 90.0%
   if (reasons.length === 0) return null
 
   const recentSlice = history.slice(-20)

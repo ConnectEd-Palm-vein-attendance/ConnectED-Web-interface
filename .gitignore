@@ -11,6 +11,8 @@ node_modules
 dist
 dist-ssr
 *.local
+# temporary test-account passwords (npm run accounts)
+*.local.md
 
 # Editor directories and files
 .vscode/*

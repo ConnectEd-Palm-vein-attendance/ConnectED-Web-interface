@@ -1,3 +1,4 @@
+// Implements: FR-08
 import { Link } from 'react-router-dom'
 import { Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { getOverview, type DayPoint } from '../data/api'
@@ -201,7 +202,7 @@ export default function Overview() {
                 </Card>
               </div>
               <p className="muted small" style={{ marginTop: 16 }}>
-                Attendance rate = (present + late) ÷ learner-days marked. Data as of {fmtLong(o.asOf)}.
+                Attendance rate = (present + late) ÷ learner-days marked (proposed definition, pending product-owner approval). Data as of {fmtLong(o.asOf)}.
               </p>
             </>
           )

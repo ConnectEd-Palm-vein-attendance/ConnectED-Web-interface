@@ -1,8 +1,9 @@
+// Implements: NFR-04, DR-Guardian-Consent-Gating, DR-Data-Retention-Policy
 import { Link } from 'react-router-dom'
 import { getEnrolment } from '../data/api'
 import { useSession } from '../state/session'
 import { Card, Denied, Loaded, PageHead, Swatch, Tile, useApi } from '../components/ui'
-import { pct } from '../lib/format'
+import { fmtDay, fmtLong, pct } from '../lib/format'
 
 const SEGMENTS = [
   { key: 'palm', label: 'Palm enrolled', color: 'var(--s-palm)' },
@@ -26,7 +27,7 @@ export default function Enrolment() {
         {(e) => (
           <>
             <div className="grid tiles">
-              <Tile label="Palm enrolled" value={e.palm} unit={` of ${e.total}`} sub={pct((e.palm / e.total) * 100, 0) + ' of learners'} />
+              <Tile label="Palm enrolled" value={e.palm} unit={` of ${e.total}`} sub={pct((e.palm / e.total) * 100, 0) + ' of learners on roll'} />
               <Tile label="Consent given" value={e.granted} sub={`${e.granted - e.palm} still to enrol`} />
               <Tile label="Consent declined" value={e.declined} sub="Use QR card only" />
               <Tile label="Consent pending" value={e.pending} alert={e.pending > 0} sub="Follow up with guardians" />
@@ -107,7 +108,42 @@ export default function Enrolment() {
                 </div>
               </Card>
             </div>
+            {e.leavers.length > 0 && (
+              <div className="stack">
+                <Card title="Left the school" sub="Templates are deactivated, not deleted, so the audit trail survives but the palm can no longer be matched (data retention policy).">
+                  <div className="table-wrap">
+                    <table>
+                      <thead>
+                        <tr>
+                          <th>Learner</th>
+                          <th>Class</th>
+                          <th>Left on</th>
+                          <th>Palm template</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {e.leavers.map((x) => (
+                          <tr key={x.student.student_id}>
+                            <td>
+                              <Link className="learner-name" to={`/learners/${x.student.student_id}`}>
+                                {x.student.first_name} {x.student.last_name}
+                              </Link>
+                            </td>
+                            <td>{x.className}</td>
+                            <td>{x.student.left_on ? fmtDay(x.student.left_on) : '–'}</td>
+                            <td>{x.student.palm_enrolled ? <span className="badge neutral">Deactivated</span> : <span className="muted">None (QR card revoked)</span>}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </Card>
+              </div>
+            )}
             <div className="note" style={{ marginTop: 16 }}>
+              {e.palmGoLive
+                ? `Palm capture went live on ${fmtLong(e.palmGoLive)}, after the 11 September biometric consent gate. Every check-in before that date is QR or authorised manual. `
+                : 'The biometric consent gate was not passed, so the school runs in QR-only mode and no palm data exists. '}
               Palm templates never leave the enrolment device and never reach this dashboard, the warehouse or the reports. Only the learner's
               <code> student_id</code> is sent when a palm is matched.
             </div>

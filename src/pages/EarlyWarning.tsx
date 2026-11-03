@@ -1,3 +1,4 @@
+// Implements: FR-08, NFR-03
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Download, Search } from 'lucide-react'
@@ -5,13 +6,13 @@ import { getMeta, listFlags } from '../data/api'
 import type { FollowUp } from '../data/rules'
 import { useSession } from '../state/session'
 import { Card, Loaded, PageHead, StatusLegend, Strip, Tile, useApi } from '../components/ui'
-import { downloadCsv, fmtDay, fmtLong, pct } from '../lib/format'
+import { downloadCsv, fmtDay, fmtLong, pctDown } from '../lib/format'
 
 const meta = getMeta()
 const FOLLOW_LABEL: Record<FollowUp, string> = { NEW: 'New', CONTACTED: 'Guardian contacted', RESOLVED: 'Resolved' }
 
 export default function EarlyWarning() {
-  const { session, rules, followUps, setFollowUp } = useSession()
+  const { session, rules, followUps, setFollowUp, schoolMeta } = useSession()
   const q = useApi(['flags', session, rules], () => listFlags(session, rules))
   const [search, setSearch] = useState('')
   const [cls, setCls] = useState('ALL')
@@ -78,7 +79,7 @@ export default function EarlyWarning() {
                       Class
                       <select className="select" value={cls} onChange={(e) => setCls(e.target.value)}>
                         <option value="ALL">All classes</option>
-                        {meta.classes.map((c) => (
+                        {schoolMeta.classes.map((c) => (
                           <option key={c.class_id} value={c.class_id}>
                             {c.name}
                           </option>
@@ -118,7 +119,7 @@ export default function EarlyWarning() {
                           f.className,
                           f.severity,
                           f.reasons.join('; '),
-                          f.termRate.toFixed(1),
+                          (Math.floor(f.termRate * 10) / 10).toFixed(1),
                           f.lastAttended ?? '',
                           FOLLOW_LABEL[followUps[f.student.student_id] ?? 'NEW'],
                         ]),
@@ -166,7 +167,7 @@ export default function EarlyWarning() {
                           <td>
                             <Strip items={f.recent} />
                           </td>
-                          <td className="r" data-label="Term attendance">{pct(f.termRate, 0)}</td>
+                          <td className="r" data-label="Term attendance">{pctDown(f.termRate)}</td>
                           <td className="small" data-label="Last attended">{f.lastAttended ? fmtDay(f.lastAttended) : 'Not this term'}</td>
                           <td>
                             <select
@@ -188,6 +189,9 @@ export default function EarlyWarning() {
                   </table>
                   {filtered.length === 0 && <div className="empty">No flagged learners match these filters.</div>}
                 </div>
+                <p className="muted small" style={{ marginTop: 12 }} aria-live="polite">
+                  Showing {filtered.length} of {flags.length} flagged learners
+                </p>
                 <div style={{ marginTop: 14 }}>
                   <StatusLegend />
                 </div>

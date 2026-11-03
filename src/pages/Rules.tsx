@@ -1,3 +1,4 @@
+// Implements: FR-07
 import { useState } from 'react'
 import { Minus, Plus, RotateCcw } from 'lucide-react'
 import { listFlags } from '../data/api'
@@ -21,8 +22,14 @@ const DEFS: RuleDef[] = [
   { key: 'termRateBelow', title: 'Term attendance', help: 'Flag a learner whose attendance for the term falls below this.', min: 50, max: 99, unit: '%' },
 ]
 
+/** Each school has its own rules: a fresh editor per school, so a draft never carries over to another school. */
 export default function Rules() {
-  const { session, rules, setRules } = useSession()
+  const { session } = useSession()
+  return <RulesEditor key={session.schoolId} />
+}
+
+function RulesEditor() {
+  const { session, rules, setRules, schoolMeta } = useSession()
   const [draft, setDraft] = useState<AbsenceRules>(rules)
   const [saved, setSaved] = useState(false)
   const current = useApi(['flags', session, rules], () => listFlags(session, rules))
@@ -44,7 +51,10 @@ export default function Rules() {
 
   return (
     <>
-      <PageHead title="Absence rules" sub="The thresholds that decide who appears on the early-warning list. A learner is flagged when any one rule is met." />
+      <PageHead
+        title="Absence rules"
+        sub={`The thresholds that decide who appears on the early-warning list at ${schoolMeta.school.name}. A learner is flagged when any one rule is met.`}
+      />
       <div className="grid two-one">
         <Card title="Thresholds">
           {DEFS.map((d) => (
@@ -118,7 +128,9 @@ export default function Rules() {
           </Card>
           <div className="note">
             Rules are deliberately simple and explainable (FR-07). In the CSG platform the Attendance Tracker product owner
-            approves threshold changes, and each change is written to the audit log. In this prototype the rules are kept in your browser only.
+            approves threshold changes, and each change is written to the audit log. Each school has its own rules. In this prototype
+            they are kept in your browser only, and each change you apply is recorded in this school's audit log with the old and new
+            values.
           </div>
         </div>
       </div>
