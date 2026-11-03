@@ -1,3 +1,4 @@
+// Implements: FR-08
 import { Download, Printer } from 'lucide-react'
 import { getMeta, getTermReport } from '../data/api'
 import { useSession } from '../state/session'
@@ -15,7 +16,7 @@ const KPI_DEFS: [string, string][] = [
 ]
 
 export default function Reports() {
-  const { session, rules } = useSession()
+  const { session, rules, schoolMeta } = useSession()
   const q = useApi(['report', session, rules], () => getTermReport(session, rules))
 
   return (
@@ -41,7 +42,8 @@ export default function Reports() {
           return (
             <>
               <p className="ink-2" style={{ marginBottom: 14 }}>
-                <b>{meta.school.name}</b> · {r.term.name} · {r.schoolDays} school days · generated {fmtLong(meta.asOf(session.termId))}
+                <span className="badge fallback" style={{ marginRight: 8 }}>Draft · KPIs not yet approved</span>
+                <b>{schoolMeta.school.name}</b> · {r.term.name} · {r.schoolDays} school days · generated {fmtLong(meta.asOf(session.termId))}
               </p>
               <div className="grid tiles">
                 <Tile label="Learners" value={tot.learners} />
@@ -69,12 +71,13 @@ export default function Reports() {
                       className="btn"
                       onClick={() =>
                         downloadCsv(`learner-attendance-${r.term.term_id}.csv`, [
-                          ['Admission no', 'First name', 'Last name', 'Class', 'Days marked', 'Present', 'Late', 'Absent', 'Attendance %'],
+                          ['Admission no', 'First name', 'Last name', 'Class', 'On roll', 'Days marked', 'Present', 'Late', 'Absent', 'Attendance %'],
                           ...r.learnerRows.map((l) => [
                             l.student.admission_no,
                             l.student.first_name,
                             l.student.last_name,
                             l.className,
+                            l.onRoll ? 'Yes' : `Left ${l.student.left_on}`,
                             l.days,
                             l.present,
                             l.late,
@@ -139,7 +142,11 @@ export default function Reports() {
                 </div>
               </Card>
 
-              <Card title="Definitions" className="stack" sub="Every number in this dashboard uses these definitions.">
+              <Card
+                title="Definitions"
+                className="stack"
+                sub="Proposed definitions used throughout this prototype. Under CSG KPI governance, formulas, filters and thresholds need approval by the Attendance Tracker product owner before reporting."
+              >
                 <dl style={{ margin: 0, display: 'grid', gridTemplateColumns: 'minmax(140px, max-content) 1fr', gap: '8px 20px' }}>
                   {KPI_DEFS.map(([k, v]) => (
                     <div key={k} style={{ display: 'contents' }}>

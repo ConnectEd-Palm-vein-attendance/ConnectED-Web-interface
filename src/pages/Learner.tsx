@@ -1,3 +1,4 @@
+// Implements: FR-08, NFR-04
 import { useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, EyeOff } from 'lucide-react'
 import { getLearner, weekOf } from '../data/api'
@@ -11,6 +12,13 @@ const METHOD_COLOR: Record<CaptureMethod, string> = {
   PALM_VEIN: 'var(--s-palm)',
   AUTHORISED_MANUAL: 'var(--s-manual)',
   QR: 'var(--s-qr)',
+}
+
+/** What the register says about the term's last school day, in words. */
+function lastDayText(d: { date: string; marked: boolean; absentRun: number }, leftOn: string | null) {
+  if (!d.marked) return leftOn && leftOn <= d.date ? `Left the school on ${fmtDay(leftOn)}` : 'Not marked on the last school day'
+  if (d.absentRun === 0) return 'Attended the last school day'
+  return d.absentRun === 1 ? 'Absent on the last school day' : `Absent the last ${d.absentRun} school days`
 }
 
 export default function Learner() {
@@ -37,6 +45,7 @@ export default function Learner() {
               title={`${s.first_name} ${s.last_name}`}
               sub={`${l.cls.name} · Admission no. ${s.admission_no} · ${l.term.name}`}
             >
+              {l.leftOn && <span className="badge neutral">Left school {fmtShort(l.leftOn)} · template deactivated</span>}
               {l.flag ? (
                 <span className={`badge ${l.flag.severity === 'HIGH' ? 'high' : 'watch'}`}>Flagged · {l.flag.severity === 'HIGH' ? 'High priority' : 'Watch'}</span>
               ) : (
@@ -47,7 +56,7 @@ export default function Learner() {
             <div className="grid tiles">
               <Tile
                 label="Term attendance"
-                value={l.termRate.toFixed(1)}
+                value={(Math.floor(l.termRate * 10) / 10).toFixed(1)}
                 unit="%"
                 alert={l.termRate < rules.termRateBelow}
                 sub={
@@ -56,7 +65,7 @@ export default function Learner() {
                   </>
                 }
               />
-              <Tile label="Days absent" value={l.absences} unit={` of ${l.history.length}`} sub={l.flag?.trailingRun ? `Absent the last ${l.flag.trailingRun} school day(s)` : 'Attended the last school day'} />
+              <Tile label="Days absent" value={l.absences} unit={` of ${l.history.length}`} sub={lastDayText(l.lastSchoolDay, l.leftOn)} />
               <Tile label="Days late" value={l.lates} sub="Arrived after register opened" />
               <Tile label={prev ? `${prev.name} attendance` : 'Earlier terms'} value={prev ? prev.rate.toFixed(1) : '–'} unit={prev ? '%' : undefined} sub="For comparison" />
             </div>
@@ -106,7 +115,10 @@ export default function Learner() {
               </Card>
 
               <div className="grid" style={{ alignContent: 'start' }}>
-                <Card title="Absences this term" sub={absences.length ? 'Most recent first, with the recorded reason' : undefined}>
+                <Card
+                  title="Absences this term"
+                  sub={absences.length ? (l.minimised ? 'Most recent first. Reasons are not shown to counsellors.' : 'Most recent first, with the recorded reason') : undefined}
+                >
                   {absences.length === 0 ? (
                     <p className="muted">No absences this term.</p>
                   ) : (
@@ -116,7 +128,7 @@ export default function Learner() {
                           {absences.map((a) => (
                             <tr key={a.date}>
                               <td>{fmtDay(a.date)}</td>
-                              <td className="ink-2">{a.reason_code ? REASON_LABEL[a.reason_code] : '–'}</td>
+                              {!l.minimised && <td className="ink-2">{a.reason_code ? REASON_LABEL[a.reason_code] : '–'}</td>}
                             </tr>
                           ))}
                         </tbody>
@@ -127,7 +139,7 @@ export default function Learner() {
 
                 {l.minimised ? (
                   <div className="note" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                    <EyeOff size={16} aria-hidden /> Check-in method, device and consent details are hidden for counsellors (data minimisation).
+                    <EyeOff size={16} aria-hidden /> Absence reasons, check-in method, device and consent details are hidden for counsellors (data minimisation).
                   </div>
                 ) : (
                   l.methods && (
@@ -148,7 +160,7 @@ export default function Learner() {
                       </div>
                       <p className="muted small" style={{ marginTop: 10 }}>
                         {s.palm_enrolled
-                          ? `Palm enrolled ${s.enrolled_at ? fmtShort(s.enrolled_at) : ''}. QR or manual entries are fallbacks.`
+                          ? `Palm enrolled ${s.enrolled_at ? fmtShort(s.enrolled_at) : ''}. Check-ins before that, and any QR or manual entries after it, are the fallback routes.`
                           : s.consent === 'DECLINED'
                             ? 'Guardian declined palm enrolment, so this learner uses a QR card.'
                             : 'Not palm-enrolled yet, so this learner uses a QR card.'}

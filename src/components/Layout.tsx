@@ -1,11 +1,17 @@
+// Implements: FR-09, SC-English-Only-Reporting-Interface
 import { useEffect, useState, type ReactNode } from 'react'
-import { NavLink, Outlet, useLocation } from 'react-router-dom'
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import {
   Activity,
   BellRing,
+  ChevronDown,
+  KeyRound,
+  LogOut,
+  UserCog,
   FileText,
   Fingerprint,
   LayoutDashboard,
+  Map as MapIcon,
   Menu,
   Monitor,
   Moon,
@@ -15,8 +21,9 @@ import {
   Users,
   FlaskConical,
 } from 'lucide-react'
-import { getMeta, listFlags, ROLE_LABEL } from '../data/api'
+import { getMeta, listFlags } from '../data/api'
 import type { Role } from '../data/types'
+import { useAuth } from '../auth/AuthProvider'
 import { useSession, type Theme } from '../state/session'
 import { fmtLong } from '../lib/format'
 import { useApi } from './ui'
@@ -32,14 +39,39 @@ interface Item {
 }
 
 export function Layout() {
-  const { session, prefs, setRole, setTerm, setTheme, rules } = useSession()
+  const { session, prefs, setTerm, setTheme, setSchool, schoolMeta, rules, termLocked } = useSession()
+  const { user, signOut } = useAuth()
+  const navigate = useNavigate()
   const [open, setOpen] = useState(false)
+  const [menu, setMenu] = useState(false)
   const loc = useLocation()
-  useEffect(() => setOpen(false), [loc.pathname])
+  useEffect(() => {
+    setOpen(false)
+    setMenu(false)
+  }, [loc.pathname])
+  useEffect(() => {
+    if (!menu) return
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setMenu(false)
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [menu])
+  const initials = (user?.name ?? '?')
+    .split(/[\s.]+/)
+    .filter(Boolean)
+    .map((p) => p[0])
+    .join('')
+    .slice(0, 2)
+    .toUpperCase()
+  const onSignOut = () => {
+    navigate('/sign-in', { replace: true })
+    signOut('USER')
+  }
 
   const flags = useApi(['flags', session, rules], () => listFlags(session, rules))
   const myClass = session.role === 'CLASS_TEACHER'
 
+  const isAdmin = session.role === 'ADMIN'
+  const network: Item[] = [{ to: '/network', label: 'Network map', icon: <MapIcon size={18} />, roles: ['ADMIN'] }]
   const main: Item[] = [
     { to: '/early-warning', label: 'Early warning', icon: <BellRing size={18} />, roles: ['HEAD_TEACHER', 'CLASS_TEACHER', 'COUNSELLOR', 'ADMIN'], badge: true },
     { to: '/overview', label: 'School overview', icon: <LayoutDashboard size={18} />, roles: ['HEAD_TEACHER', 'CLASS_TEACHER', 'ADMIN'] },
@@ -54,6 +86,7 @@ export function Layout() {
     { to: '/identification', label: 'Identification tests', icon: <FlaskConical size={18} />, roles: ['ADMIN'] },
     { to: '/enrolment', label: 'Enrolment & consent', icon: <Fingerprint size={18} />, roles: ['ADMIN'] },
     { to: '/audit', label: 'Audit log', icon: <ScrollText size={18} />, roles: ['HEAD_TEACHER', 'ADMIN'] },
+    { to: '/users', label: 'User accounts', icon: <UserCog size={18} />, roles: ['ADMIN'] },
   ]
   const visible = (xs: Item[]) => xs.filter((i) => i.roles.includes(session.role))
   const link = (i: Item) => (
@@ -80,9 +113,15 @@ export function Layout() {
           </div>
           <div>
             <strong>ConnectEd</strong>
-            <span>Attendance analytics</span>
+            <span>{isAdmin ? `${meta.network} network` : 'Attendance analytics'}</span>
           </div>
         </div>
+        {visible(network).map(link)}
+        {isAdmin && (
+          <div className="nav-section" title={schoolMeta.school.name}>
+            Selected school
+          </div>
+        )}
         {visible(main).map(link)}
         {adminItems.length > 0 && <div className="nav-section">{session.role === 'ADMIN' ? 'Administration' : 'Records'}</div>}
         {adminItems.map(link)}
@@ -99,30 +138,45 @@ export function Layout() {
           <button className="btn icon menu-btn" onClick={() => setOpen(true)} aria-label="Open menu">
             <Menu size={18} />
           </button>
-          <div>
-            <div className="school">{meta.school.name}</div>
-          </div>
-          <span className="synthetic-pill" title={meta.note}>
+          {isAdmin ? (
+            <label className="field school-pick">
+              <span className="visually-hidden">School</span>
+              <select className="select" value={session.schoolId} onChange={(e) => setSchool(e.target.value)}>
+                {[...new Set(meta.schools.map((x) => x.country))].map((country) => (
+                  <optgroup key={country} label={country}>
+                    {meta.schools
+                      .filter((x) => x.country === country)
+                      .map((x) => (
+                        <option key={x.school_id} value={x.school_id}>
+                          {x.name}
+                          {x.pilot ? ' (pilot)' : ''}
+                        </option>
+                      ))}
+                  </optgroup>
+                ))}
+              </select>
+            </label>
+          ) : (
+            <div>
+              <div className="school">{schoolMeta.school.name}</div>
+            </div>
+          )}
+          <span className="synthetic-pill" title={schoolMeta.note}>
             Synthetic data
           </span>
           <div className="spacer" />
           <label className="field">
             <span className="visually-hidden">Term</span>
-            <select className="select" value={prefs.termId} onChange={(e) => setTerm(e.target.value)}>
+            <select
+              className="select"
+              value={prefs.termId}
+              onChange={(e) => setTerm(e.target.value)}
+              disabled={termLocked}
+              title={termLocked ? 'Counsellors work from the current risk list only.' : undefined}
+            >
               {meta.terms.map((t) => (
                 <option key={t.term_id} value={t.term_id}>
                   {t.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="field">
-            <span className="visually-hidden">Viewing as</span>
-            <select className="select" value={prefs.role} onChange={(e) => setRole(e.target.value as Role)} title="Preview the dashboard as another role">
-              {(Object.keys(ROLE_LABEL) as Role[]).map((r) => (
-                <option key={r} value={r}>
-                  View as: {ROLE_LABEL[r]}
-                  {r === 'CLASS_TEACHER' ? ' (Grade 5)' : ''}
                 </option>
               ))}
             </select>
@@ -133,6 +187,36 @@ export function Layout() {
                 {t.icon}
               </button>
             ))}
+          </div>
+          <div className="user-menu">
+            <button className="user-btn" onClick={() => setMenu((m) => !m)} aria-expanded={menu} aria-haspopup="menu" aria-label={`Account: ${user?.name}`}>
+              <span className="avatar" aria-hidden>
+                {initials}
+              </span>
+              <span className="who hide-sm">
+                <b>{user?.name}</b>
+                <small>{user?.title}</small>
+              </span>
+              <ChevronDown size={14} aria-hidden />
+            </button>
+            {menu && (
+              <>
+                <div className="menu-scrim" onClick={() => setMenu(false)} aria-hidden />
+                <div className="menu" role="menu">
+                  <div className="menu-head">
+                    <b>{user?.name}</b>
+                    <span>{user?.title}</span>
+                    <span className="muted">{user?.email}</span>
+                  </div>
+                  <NavLink to="/account" role="menuitem">
+                    <KeyRound size={16} aria-hidden /> Account &amp; password
+                  </NavLink>
+                  <button role="menuitem" onClick={onSignOut}>
+                    <LogOut size={16} aria-hidden /> Sign out
+                  </button>
+                </div>
+              </>
+            )}
           </div>
         </header>
         <main className="content">

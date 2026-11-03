@@ -1,14 +1,14 @@
+// Implements: FR-08
 import { Link } from 'react-router-dom'
 import { ChevronRight } from 'lucide-react'
-import { getMeta, getTermReport } from '../data/api'
+import { getTermReport } from '../data/api'
 import { useSession } from '../state/session'
 import { Card, Loaded, PageHead, useApi } from '../components/ui'
 import { pct } from '../lib/format'
 
-const meta = getMeta()
 
 export default function Classes() {
-  const { session, rules } = useSession()
+  const { session, rules, schoolMeta } = useSession()
   const q = useApi(['report', session, rules], () => getTermReport(session, rules))
   return (
     <>
@@ -31,7 +31,7 @@ export default function Classes() {
                 </thead>
                 <tbody>
                   {r.classRows.map((c) => {
-                    const cls = meta.classes.find((x) => x.class_id === c.class_id)!
+                    const cls = schoolMeta.classes.find((x) => x.class_id === c.class_id)!
                     return (
                       <tr key={c.class_id}>
                         <td>
@@ -39,7 +39,7 @@ export default function Classes() {
                             {c.name}
                           </Link>
                         </td>
-                        <td>{meta.teachers.find((t) => t.teacher_id === cls.teacher_id)?.name}</td>
+                        <td>{schoolMeta.teachers.find((t) => t.teacher_id === cls.teacher_id)?.name}</td>
                         <td className="r">{c.learners}</td>
                         <td className="r">{pct(c.rate)}</td>
                         <td className="r">{c.chronic}</td>

@@ -1,31 +1,32 @@
+// Implements: FR-09, NFR-04, NFR-06
 /*
  * The dashboard's only data entry point. Every page goes through these functions, so
  * swapping the synthetic dataset for the real CSG API (AppSync / curated facts) means
  * replacing this file's internals, not the pages.
  *
- * Access rules enforced here mirror the CSG resolver checks: role, assigned class,
- * and field minimisation. No biometric data exists anywhere in this app.
+ * Access rules enforced here mirror the CSG resolver checks: tenant (school), role,
+ * assigned class, and field minimisation. No biometric data exists anywhere in this app.
+ *
+ * Tenancy: staff accounts belong to one school and can only read that school. The Angaza
+ * Center administrator works across the network and picks which school to look at.
  */
-import { generateDataset, weekday } from './synthetic'
-import { evaluate, rate, type AbsenceRules, type Flag } from './rules'
-import type { AttendanceRecord, AttendanceStatus, CaptureMethod, Role, Student, Term } from './types'
-
-const ds = generateDataset()
-
-const studentById = new Map(ds.students.map((s) => [s.student_id, s]))
-const classById = new Map(ds.classes.map((c) => [c.class_id, c]))
-const byStudent = new Map<string, AttendanceRecord[]>()
-for (const r of ds.records) {
-  const list = byStudent.get(r.student_id)
-  if (list) list.push(r)
-  else byStudent.set(r.student_id, [r])
-}
+import { generateDataset, SCHOOL_DAYS, TERMS, weekday, weekOf } from './synthetic'
+import { SCHOOLS } from './schools'
+import { indexDataset, schoolData } from './store'
+import { summariseSchool, type SchoolSummary } from './network'
+import { evaluate, rate, rulesFor, type AbsenceRules, type Flag, type RulesBySchool } from './rules'
+import { authEvents, recordAudit } from '../auth/auth'
+import type { AttendanceRecord, AttendanceStatus, AuditEvent, CaptureMethod, Dataset, MinimisedStudent, Role, School, Student, Term } from './types'
 
 export interface Session {
   role: Role
   /** the class a CLASS_TEACHER is assigned to */
   teacherClassId: string
   termId: string
+  /** the school being viewed */
+  schoolId: string
+  /** the school the signed-in account belongs to */
+  homeSchoolId: string
 }
 
 export const ROLE_LABEL: Record<Role, string> = {
@@ -37,34 +38,54 @@ export const ROLE_LABEL: Record<Role, string> = {
 
 export class AccessDenied extends Error {}
 
-function allow(s: Session, roles: Role[], what: string) {
-  if (!roles.includes(s.role)) throw new AccessDenied(`${ROLE_LABEL[s.role]} can't view ${what}.`)
+/** Records the refused request in the audit log (FR-10), then returns the error to throw. */
+function deny(s: Session, target: string, message: string) {
+  // A refusal belongs to the audit log of the school whose staff member made the request.
+  recordAudit('ACCESS_DENIED', target, message, { role: s.role, schoolId: s.homeSchoolId })
+  return new AccessDenied(message)
 }
-function visibleClassIds(s: Session) {
+/** Field minimisation for counsellors: no consent or biometric-enrolment details (NFR-04). */
+function minimiseStudent(st: Student): MinimisedStudent {
+  const out: Partial<Student> = { ...st }
+  delete out.consent
+  delete out.palm_enrolled
+  delete out.enrolled_at
+  return out as MinimisedStudent
+}
+function allow(s: Session, roles: Role[], what: string) {
+  if (!roles.includes(s.role)) throw deny(s, what, `${ROLE_LABEL[s.role]} can't view ${what}.`)
+}
+/** The Angaza administrator can open any school; everyone else only their own (tenant check). */
+function school(s: Session) {
+  if (s.role !== 'ADMIN' && s.schoolId !== s.homeSchoolId) throw deny(s, s.schoolId, 'Your account can only see your own school.')
+  const d = schoolData(s.schoolId)
+  if (!d) throw new Error('School not found.')
+  return d
+}
+function visibleClassIds(s: Session, ds: Dataset) {
   return s.role === 'CLASS_TEACHER' ? [s.teacherClassId] : ds.classes.map((c) => c.class_id)
 }
-function allowClass(s: Session, classId: string) {
-  if (!visibleClassIds(s).includes(classId)) throw new AccessDenied('This class is not assigned to you.')
+function allowClass(s: Session, ds: Dataset, classId: string) {
+  if (!ds.classes.some((c) => c.class_id === classId)) throw new Error('Class not found.')
+  if (!visibleClassIds(s, ds).includes(classId)) throw deny(s, classId, 'This class is not assigned to you.')
 }
+/** The term a request is about. Counsellors always get the current term: they work from the current risk list only. */
 function termFor(s: Session): Term {
-  return ds.terms.find((t) => t.term_id === s.termId) ?? ds.terms[ds.terms.length - 1]
+  const current = TERMS[TERMS.length - 1]
+  if (s.role === 'COUNSELLOR') return current
+  return TERMS.find((t) => t.term_id === s.termId) ?? current
 }
 function inTerm(r: AttendanceRecord, t: Term) {
   return r.date >= t.start && r.date <= t.end
 }
-function historyFor(studentId: string, t: Term) {
-  return (byStudent.get(studentId) ?? []).filter((r) => inTerm(r, t))
+/** still on the school roll at the end of the term (leavers keep their history but drop off lists) */
+function onRoll(st: Student, t: Term) {
+  return !st.left_on || st.left_on > t.end
 }
 const minutes = (from: string, to: string) => (Date.parse(to) - Date.parse(from)) / 60_000
 const sleep = () => new Promise((r) => setTimeout(r, 120)) // feel of a network call
 
-/** Monday of the week a date falls in. */
-export function weekOf(date: string) {
-  const d = new Date(date + 'T00:00:00Z')
-  const wd = d.getUTCDay() || 7
-  d.setUTCDate(d.getUTCDate() - (wd - 1))
-  return d.toISOString().slice(0, 10)
-}
+export { weekOf }
 function quantile(sorted: number[], q: number) {
   if (sorted.length === 0) return NaN
   const i = (sorted.length - 1) * q
@@ -79,30 +100,104 @@ function countBy<T extends string>(xs: (T | null)[]) {
 }
 
 // ---------------------------------------------------------------- meta
+/** Network-wide facts: the shared calendar and the list of schools. */
 export function getMeta() {
   return {
-    note: ds.generated_note,
-    school: ds.school,
-    terms: ds.terms,
-    classes: ds.classes,
-    teachers: ds.teachers,
+    network: 'Angaza Center',
+    terms: TERMS,
+    schools: SCHOOLS.map(
+      (x): School => ({
+        school_id: x.school_id,
+        name: x.name,
+        county: x.county,
+        country: x.country,
+        town: x.town,
+        lat: x.lat,
+        lng: x.lng,
+        level: x.level,
+        gender: x.gender,
+        location_confidence: x.location_confidence,
+        pilot: x.pilot,
+      }),
+    ),
     asOf: (termId: string) => {
-      const days = ds.schoolDays[termId]
+      const days = SCHOOL_DAYS[termId] ?? SCHOOL_DAYS[TERMS[TERMS.length - 1].term_id]
       return days[days.length - 1]
     },
   }
 }
 
+/** One school's reference data (no learner records). Throws AccessDenied outside the caller's tenant. */
+export function getSchoolMeta(s: Pick<Session, 'role' | 'schoolId' | 'homeSchoolId'>) {
+  const { ds } = school(s as Session)
+  return { note: ds.generated_note, school: ds.school, classes: ds.classes, teachers: ds.teachers }
+}
+
+// ---------------------------------------------------------------- network map (Angaza administrator)
+export interface NetworkState {
+  rows: Map<string, SchoolSummary>
+  done: boolean
+}
+let network: { key: string; state: NetworkState; worker: Worker | null; listeners: Set<(s: NetworkState) => void> } | null = null
+
+function startNetwork(rules: RulesBySchool) {
+  const key = JSON.stringify(rules)
+  if (network?.key === key) return network
+  network?.worker?.terminate()
+  const job = { key, state: { rows: new Map(), done: false } as NetworkState, worker: null as Worker | null, listeners: new Set<(s: NetworkState) => void>() }
+  network = job
+  const publish = (summary: SchoolSummary | null, done = false) => {
+    if (network !== job) return
+    const rows = new Map(job.state.rows)
+    if (summary) rows.set(summary.school_id, summary)
+    job.state = { rows, done: done || job.state.done }
+    job.listeners.forEach((l) => l(job.state))
+  }
+  if (typeof Worker !== 'undefined') {
+    job.worker = new Worker(new URL('./network.worker.ts', import.meta.url), { type: 'module' })
+    job.worker.onmessage = (e: MessageEvent<{ summary?: SchoolSummary; done?: boolean }>) => publish(e.data.summary ?? null, e.data.done)
+    job.worker.postMessage({ rules })
+  } else {
+    // No worker support: build the schools one by one between frames.
+    let i = 0
+    const step = () => {
+      if (network !== job) return
+      if (i >= SCHOOLS.length) return publish(null, true)
+      const spec = SCHOOLS[i++]
+      publish(summariseSchool(indexDataset(generateDataset(spec)), rulesFor(rules, spec.school_id)))
+      setTimeout(step, 0)
+    }
+    setTimeout(step, 0)
+  }
+  return job
+}
+
+/**
+ * Summaries for every school in the network, delivered as they are computed (the first
+ * call builds all schools in a background worker, a few seconds). Administrator only.
+ * Returns an unsubscribe function.
+ */
+export function watchNetwork(s: Session, rules: RulesBySchool, onChange: (state: NetworkState) => void) {
+  allow(s, ['ADMIN'], 'the network map')
+  const job = startNetwork(rules)
+  job.listeners.add(onChange)
+  onChange(job.state)
+  return () => {
+    job.listeners.delete(onChange)
+  }
+}
+
 // ---------------------------------------------------------------- early warning (FR-07, FR-08)
 export async function listFlags(s: Session, rules: AbsenceRules): Promise<Flag[]> {
+  const { ds, classById, historyFor } = school(s)
   await sleep()
   const t = termFor(s)
-  const classes = new Set(visibleClassIds(s))
+  const classes = new Set(visibleClassIds(s, ds))
   const flags: Flag[] = []
   for (const st of ds.students) {
-    if (!classes.has(st.class_id)) continue
+    if (!classes.has(st.class_id) || !onRoll(st, t)) continue
     const f = evaluate(st, classById.get(st.class_id)!, historyFor(st.student_id, t), rules)
-    if (f) flags.push(f)
+    if (f) flags.push(s.role === 'COUNSELLOR' ? { ...f, student: minimiseStudent(st) } : f)
   }
   return flags.sort(
     (a, b) =>
@@ -135,10 +230,11 @@ function dailySeries(records: AttendanceRecord[]): DayPoint[] {
 }
 
 export async function getOverview(s: Session, rules: AbsenceRules) {
+  const { ds, classById, historyFor } = school(s)
   allow(s, ['HEAD_TEACHER', 'CLASS_TEACHER', 'ADMIN'], 'the school overview')
   const flags = await listFlags(s, rules)
   const t = termFor(s)
-  const classIds = visibleClassIds(s)
+  const classIds = visibleClassIds(s, ds)
   const recs = ds.records.filter((r) => inTerm(r, t) && classIds.includes(r.class_id))
   const daily = dailySeries(recs)
   const today = daily[daily.length - 1]
@@ -165,7 +261,7 @@ export async function getOverview(s: Session, rules: AbsenceRules) {
   })
 
   const reasons = countBy(recs.filter((r) => r.status === 'ABSENT').map((r) => r.reason_code))
-  const learners = ds.students.filter((st) => classIds.includes(st.class_id))
+  const learners = ds.students.filter((st) => classIds.includes(st.class_id) && onRoll(st, t))
   const chronic = learners.filter((st) => rate(historyFor(st.student_id, t)) < 90).length
 
   return {
@@ -188,8 +284,9 @@ export async function getOverview(s: Session, rules: AbsenceRules) {
 
 // ---------------------------------------------------------------- class register
 export async function getClassRegister(s: Session, classId: string, weeks: number) {
+  const { ds, classById, historyFor } = school(s)
   allow(s, ['HEAD_TEACHER', 'CLASS_TEACHER', 'ADMIN'], 'class registers')
-  allowClass(s, classId)
+  allowClass(s, ds, classId)
   await sleep()
   const t = termFor(s)
   const allDays = ds.schoolDays[t.term_id]
@@ -197,7 +294,7 @@ export async function getClassRegister(s: Session, classId: string, weeks: numbe
   const daySet = new Set(days)
   const cls = classById.get(classId)!
   const learners = ds.students
-    .filter((st) => st.class_id === classId)
+    .filter((st) => st.class_id === classId && (!st.left_on || st.left_on > days[0]))
     .sort((a, b) => a.last_name.localeCompare(b.last_name) || a.first_name.localeCompare(b.first_name))
   const rows = learners.map((st) => {
     const h = historyFor(st.student_id, t)
@@ -227,19 +324,24 @@ export async function getClassRegister(s: Session, classId: string, weeks: numbe
 
 // ---------------------------------------------------------------- learner profile
 export async function getLearner(s: Session, studentId: string, rules: AbsenceRules) {
+  const { ds, studentById, classById, historyFor } = school(s)
   const st = studentById.get(studentId)
   if (!st) throw new Error('Learner not found.')
-  allowClass(s, st.class_id)
+  allowClass(s, ds, st.class_id)
   await sleep()
   const t = termFor(s)
   const cls = classById.get(st.class_id)!
   const h = historyFor(studentId, t)
-  // Counsellors get the minimum: status history and flags, no capture or device fields.
+  const flag = onRoll(st, t) ? evaluate(st, cls, h, rules) : null
+  // Counsellors work from the approved risk list only (CSG role rules): they can open a
+  // learner who is currently flagged, and see attendance status but not absence reasons,
+  // capture method, device or consent details.
   const minimised = s.role === 'COUNSELLOR'
+  if (minimised && !flag) throw deny(s, studentId, 'Counsellors can only open learners who are on the current risk list.')
   const history = h.map((r) => ({
     date: r.date,
     status: r.status,
-    reason_code: r.reason_code,
+    reason_code: minimised ? null : r.reason_code,
     time: r.captured_at ? r.captured_at.slice(11, 16) : null,
     method: minimised ? null : r.capture_method,
   }))
@@ -247,17 +349,30 @@ export async function getLearner(s: Session, studentId: string, rules: AbsenceRu
   const otherTerms = ds.terms
     .filter((x) => x.term_id !== t.term_id)
     .map((x) => ({ name: x.name, rate: rate(historyFor(studentId, x)) }))
+  // What happened on the term's last school day, from the register itself (not from the flag,
+  // which is missing for learners who aren't flagged).
+  const termDays = ds.schoolDays[t.term_id]
+  const lastDay = termDays[termDays.length - 1]
+  const lastRec = h[h.length - 1]
+  let absentRun = 0
+  for (let i = h.length - 1; i >= 0 && h[i].status === 'ABSENT'; i--) absentRun++
+  const lastSchoolDay =
+    lastRec && lastRec.date === lastDay
+      ? { date: lastDay, marked: true as const, status: lastRec.status, absentRun }
+      : { date: lastDay, marked: false as const, status: null, absentRun: 0 }
   return {
-    student: minimised ? { ...st, consent: undefined, palm_enrolled: undefined, enrolled_at: undefined } : st,
+    student: minimised ? minimiseStudent(st) : st,
+    leftOn: st.left_on,
     cls,
     term: t,
-    termDays: ds.schoolDays[t.term_id],
+    termDays,
+    lastSchoolDay,
     history,
     termRate: rate(h),
     classRate: rate(ds.records.filter((r) => r.class_id === st.class_id && inTerm(r, t))),
     absences: h.filter((r) => r.status === 'ABSENT').length,
     lates: h.filter((r) => r.status === 'LATE').length,
-    flag: evaluate(st, cls, h, rules),
+    flag,
     methods,
     otherTerms,
     minimised,
@@ -276,6 +391,7 @@ export const LATENCY_BINS = [
 ]
 
 export async function getCaptureQuality(s: Session) {
+  const { ds, studentById, classById } = school(s)
   allow(s, ['ADMIN'], 'capture and sync diagnostics')
   await sleep()
   const t = termFor(s)
@@ -371,24 +487,35 @@ export async function getCaptureQuality(s: Session) {
     },
     weekly,
     devices,
-    identification: {
-      threshold: 650,
-      far: op.far,
-      frr: op.frr,
-      accuracy: (correct / ds.idTrials.length) * 100,
-      genuine: genuine.length,
-      impostor: impostor.length,
-      curve,
-    },
+    /** first day of palm capture at this school; null when it is QR only (consent gate not passed) */
+    palmGoLive: ds.palmGoLive,
+    /** null when the school has no palm trials (QR only) */
+    identification:
+      ds.idTrials.length === 0
+        ? null
+        : {
+            threshold: 650,
+            far: op.far,
+            frr: op.frr,
+            accuracy: (correct / ds.idTrials.length) * 100,
+            genuine: genuine.length,
+            impostor: impostor.length,
+            curve,
+          },
   }
 }
 
 // ---------------------------------------------------------------- enrolment & consent (NFR-04)
 export async function getEnrolment(s: Session) {
+  const { ds, classById } = school(s)
   allow(s, ['ADMIN'], 'enrolment and consent')
   await sleep()
+  const current = ds.students.filter((x) => !x.left_on)
+  const leavers = ds.students
+    .filter((x) => x.left_on)
+    .map((x) => ({ student: x, className: classById.get(x.class_id)!.name }))
   const byClass = ds.classes.map((c) => {
-    const l = ds.students.filter((st) => st.class_id === c.class_id)
+    const l = current.filter((st) => st.class_id === c.class_id)
     return {
       class_id: c.class_id,
       name: c.name,
@@ -399,41 +526,47 @@ export async function getEnrolment(s: Session) {
       pending: l.filter((x) => x.consent === 'PENDING').length,
     }
   })
-  const action = ds.students
+  const action = current
     .filter((x) => x.consent === 'PENDING' || (x.consent === 'GRANTED' && !x.palm_enrolled))
     .map((x) => ({
       student: x,
       className: classById.get(x.class_id)!.name,
       need: x.consent === 'PENDING' ? 'Guardian consent not yet recorded' : 'Consent granted, palm not enrolled',
     }))
-  const total = ds.students.length
   return {
-    total,
-    palm: ds.students.filter((x) => x.palm_enrolled).length,
-    granted: ds.students.filter((x) => x.consent === 'GRANTED').length,
-    declined: ds.students.filter((x) => x.consent === 'DECLINED').length,
-    pending: ds.students.filter((x) => x.consent === 'PENDING').length,
+    total: current.length,
+    palm: current.filter((x) => x.palm_enrolled).length,
+    granted: current.filter((x) => x.consent === 'GRANTED').length,
+    declined: current.filter((x) => x.consent === 'DECLINED').length,
+    pending: current.filter((x) => x.consent === 'PENDING').length,
+    palmGoLive: ds.palmGoLive,
     byClass,
     action,
+    leavers,
   }
 }
 
 // ---------------------------------------------------------------- audit (FR-10)
 export async function listAudit(s: Session) {
+  const { ds } = school(s)
   allow(s, ['HEAD_TEACHER', 'ADMIN'], 'the audit log')
   await sleep()
-  // Head teachers see attendance and rule changes; system plumbing stays with admins.
-  return s.role === 'ADMIN'
-    ? ds.audit
-    : ds.audit.filter((e) => e.action === 'ATTENDANCE_CORRECTED' || e.action === 'THRESHOLD_CHANGED')
+  // Live events from this browser: rule changes, follow-ups and refusals carry the school
+  // they belong to; sign-in events belong to the signed-in account's own school.
+  const live = authEvents().filter((e) => (e.school_id ? e.school_id === s.schoolId : s.schoolId === s.homeSchoolId))
+  // Head teachers see attendance, rule and follow-up changes; system plumbing and sign-in activity stay with admins.
+  const headTeacherActions: AuditEvent['action'][] = ['ATTENDANCE_CORRECTED', 'THRESHOLD_CHANGED', 'FLAG_STATUS_CHANGED']
+  const events = [...live, ...ds.audit].filter((e) => s.role === 'ADMIN' || headTeacherActions.includes(e.action))
+  return events.sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0))
 }
 
 // ---------------------------------------------------------------- term report
 export async function getTermReport(s: Session, rules: AbsenceRules) {
+  const { ds, classById, historyFor } = school(s)
   allow(s, ['HEAD_TEACHER', 'CLASS_TEACHER', 'ADMIN'], 'term reports')
   const flags = await listFlags(s, rules)
   const t = termFor(s)
-  const classIds = visibleClassIds(s)
+  const classIds = visibleClassIds(s, ds)
   const learnerRows: {
     student: Student
     className: string
@@ -442,9 +575,12 @@ export async function getTermReport(s: Session, rules: AbsenceRules) {
     late: number
     absent: number
     rate: number
+    /** on the roll at the end of the selected term (not today) */
+    onRoll: boolean
   }[] = []
   const classRows = classIds.map((id) => {
     const learners = ds.students.filter((st) => st.class_id === id)
+    const onRollCount = learners.filter((st) => onRoll(st, t)).length
     let present = 0
     let late = 0
     let absent = 0
@@ -457,14 +593,15 @@ export async function getTermReport(s: Session, rules: AbsenceRules) {
       present += p
       late += l
       absent += a
-      if (rate(h) < 90) chronic++
-      learnerRows.push({ student: st, className: classById.get(id)!.name, days: h.length, present: p, late: l, absent: a, rate: rate(h) })
+      if (onRoll(st, t) && rate(h) < 90) chronic++
+      if (h.length === 0) continue
+      learnerRows.push({ student: st, className: classById.get(id)!.name, days: h.length, present: p, late: l, absent: a, rate: rate(h), onRoll: onRoll(st, t) })
     }
     const days = present + late + absent
     return {
       class_id: id,
       name: classById.get(id)!.name,
-      learners: learners.length,
+      learners: onRollCount,
       learnerDays: days,
       present,
       late,

@@ -10,6 +10,8 @@ export const fmtShort = (iso: string) => SHORT.format(d(iso))
 /** EAT timestamp → "12 Oct, 07:42" */
 export const fmtStamp = (iso: string) => `${fmtShort(iso)}, ${iso.slice(11, 16)}`
 export const pct = (v: number, digits = 1) => (Number.isFinite(v) ? `${v.toFixed(digits)}%` : '–')
+/** Like pct but rounded down, for rates compared with a threshold: 89.96 shows as 89.9%, never 90.0%. */
+export const pctDown = (v: number, digits = 1) => pct(Math.floor(v * 10 ** digits) / 10 ** digits, digits)
 export const pp = (v: number) => `${v > 0 ? '+' : v < 0 ? '−' : '±'}${Math.abs(v).toFixed(1)} pts`
 
 export function fmtMinutes(m: number) {
@@ -26,19 +28,27 @@ export const STATUS_LETTER = { PRESENT: 'P', LATE: 'L', ABSENT: 'A' } as const
 export const METHOD_LABEL = { PALM_VEIN: 'Palm vein', QR: 'QR card', AUTHORISED_MANUAL: 'Manual' } as const
 export const REASON_LABEL = { ILLNESS: 'Illness', FAMILY: 'Family', WEATHER: 'Weather', UNKNOWN: 'Not given' } as const
 
+/** One CSV cell. Text a spreadsheet would run as a formula (= + - @, tab, CR) gets a leading ' so it opens as plain text. */
+function csvCell(c: string | number) {
+  if (typeof c !== 'string') return String(c)
+  const safe = /^[=+\-@\t\r]/.test(c) ? `'${c}` : c
+  return /[",\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe
+}
 export function toCsv(rows: (string | number)[][]) {
-  return rows
-    .map((r) => r.map((c) => (typeof c === 'string' && /[",\n]/.test(c) ? `"${c.replace(/"/g, '""')}"` : c)).join(','))
-    .join('\n')
+  return rows.map((r) => r.map(csvCell).join(',')).join('\r\n')
 }
 export function downloadCsv(name: string, rows: (string | number)[][]) {
-  const blob = new Blob([toCsv(rows)], { type: 'text/csv;charset=utf-8' })
+  // The byte-order mark makes Excel read the file as UTF-8 (names with accents, "·", "–").
+  const blob = new Blob([String.fromCharCode(0xfeff) + toCsv(rows)], { type: 'text/csv;charset=utf-8' })
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url
   a.download = name
+  document.body.appendChild(a)
   a.click()
-  URL.revokeObjectURL(url)
+  a.remove()
+  // Some browsers start the download after click() returns, so free the URL a little later.
+  setTimeout(() => URL.revokeObjectURL(url), 10_000)
 }
 
 /** 0 Sun … 6 Sat for a yyyy-mm-dd date */

@@ -1,5 +1,7 @@
+// Implements: FR-10
 import { useMemo, useState } from 'react'
 import { listAudit, ROLE_LABEL } from '../data/api'
+import { authEventsVersion } from '../auth/auth'
 import type { AuditEvent } from '../data/types'
 import { useSession } from '../state/session'
 import { Card, Loaded, PageHead, useApi } from '../components/ui'
@@ -13,12 +15,20 @@ const ACTION_LABEL: Record<AuditEvent['action'], { label: string; tone: string }
   DUPLICATE_REJECTED: { label: 'Duplicate ignored', tone: 'neutral' },
   ACCESS_DENIED: { label: 'Access denied', tone: 'high' },
   FLAG_STATUS_CHANGED: { label: 'Follow-up updated', tone: 'neutral' },
+  TEMPLATE_DEACTIVATED: { label: 'Template deactivated', tone: 'neutral' },
+  SIGNED_IN: { label: 'Signed in', tone: 'neutral' },
+  SIGN_IN_FAILED: { label: 'Sign-in failed', tone: 'watch' },
+  SIGNED_OUT: { label: 'Signed out', tone: 'neutral' },
+  PASSWORD_CHANGED: { label: 'Password changed', tone: 'ok' },
+  PASSWORD_RESET: { label: 'Password reset', tone: 'watch' },
+  ACCOUNT_LOCKED: { label: 'Account locked', tone: 'high' },
+  ACCOUNT_UNLOCKED: { label: 'Account unlocked', tone: 'ok' },
 }
 const PAGE = 60
 
 export default function Audit() {
   const { session } = useSession()
-  const q = useApi(['audit', session], () => listAudit(session))
+  const q = useApi(['audit', session, authEventsVersion()], () => listAudit(session))
   const [action, setAction] = useState<'ALL' | AuditEvent['action']>('ALL')
   const [search, setSearch] = useState('')
   const [limit, setLimit] = useState(PAGE)
@@ -32,7 +42,7 @@ export default function Audit() {
 
   return (
     <>
-      <PageHead title="Audit log" sub="Every correction, rule change, enrolment and refused request, newest first. Entries are append-only." />
+      <PageHead title="Audit log" sub="Every correction, rule change, enrolment, sign-in and refused request, newest first. Entries are append-only." />
       <Loaded q={q}>
         {(all) => {
           const present = new Set(all.map((e) => e.action))

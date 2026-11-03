@@ -1,3 +1,4 @@
+// Implements: NFR-01, NFR-02, FR-06
 import { Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { getCaptureQuality, getMeta } from '../data/api'
 import { useSession } from '../state/session'
@@ -21,6 +22,12 @@ export default function CaptureSync() {
         {(c) => {
           const weekly = c.weekly
           const nfrOk = c.nfr01.share >= 95
+          const methodSub = c.palmGoLive
+            ? `Share of attended learner-days. Palm went live on ${fmtShort(c.palmGoLive)}, after the consent gate; from then on, rising QR or manual use means palm checks are failing.`
+            : 'Share of attended learner-days. This school is QR only: the biometric consent gate has not been passed, so learners check in by QR card or authorised manual marking.'
+          const phonesSub = c.palmGoLive
+            ? 'Fallback = learners enrolled for palm who were checked in by QR or manually instead.'
+            : 'QR only: phones scan QR cards with the camera, so there is no palm fallback to measure.'
           return (
             <>
               <div className="grid tiles">
@@ -82,7 +89,7 @@ export default function CaptureSync() {
 
                 <ChartCard
                   title="Check-in method by week"
-                  sub="Share of attended learner-days. Rising QR or manual use means palm checks are failing."
+                  sub={methodSub}
                   legend={
                     <>
                       <span>
@@ -175,7 +182,7 @@ export default function CaptureSync() {
                   }}
                 />
 
-                <Card title="Scanner phones" sub="Fallback = learners enrolled for palm who were checked in by QR or manually instead.">
+                <Card title="Scanner phones" sub={phonesSub}>
                   <div className="table-wrap">
                     <table>
                       <thead>

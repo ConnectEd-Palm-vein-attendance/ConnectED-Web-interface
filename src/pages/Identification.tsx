@@ -1,3 +1,4 @@
+// Implements: NFR-05, MR-Model-Validation
 import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { getCaptureQuality } from '../data/api'
 import { useSession } from '../state/session'
@@ -5,7 +6,7 @@ import { axisProps, ChartCard, Denied, Loaded, PageHead, Swatch, Tile, Tip, useA
 import { pct } from '../lib/format'
 
 export default function Identification() {
-  const { session } = useSession()
+  const { session, schoolMeta } = useSession()
   const q = useApi(['capture', session], () => getCaptureQuality(session))
   if (session.role !== 'ADMIN') return <Denied message="Identification test results are for administrators and the research team." />
 
@@ -18,6 +19,14 @@ export default function Identification() {
       <Loaded q={q}>
         {(c) => {
           const id = c.identification
+          if (!id)
+            return (
+              <div className="note">
+                <b>{schoolMeta.school.name} is QR only.</b> The biometric consent gate has not been passed here, so no palm scanner is
+                issued, no palm data is captured and there is nothing to test. Learners check in with QR cards or authorised manual
+                marking. Pick a school with palm capture to see identification results.
+              </div>
+            )
           return (
             <>
               <div className="grid tiles">
