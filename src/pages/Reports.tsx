@@ -2,6 +2,7 @@ import { Download, Printer } from 'lucide-react'
 import { getMeta, getTermReport } from '../data/api'
 import { useSession } from '../state/session'
 import { Card, Loaded, PageHead, Tile, useApi } from '../components/ui'
+import { DataTable } from '../components/DataTable'
 import { downloadCsv, fmtLong, pct } from '../lib/format'
 
 const KPI_DEFS: [string, string][] = [
@@ -88,54 +89,40 @@ export default function Reports() {
                   </div>
                 }
               >
-                <div className="table-wrap">
-                  <table>
-                    <thead>
-                      <tr>
-                        <th>Class</th>
-                        <th className="r">Learners</th>
-                        <th className="r">Learner-days</th>
-                        <th className="r">Present</th>
-                        <th className="r">Late</th>
-                        <th className="r">Absent</th>
-                        <th className="r">Attendance</th>
-                        <th className="r">Chronic</th>
-                        <th className="r">Flagged</th>
+                <DataTable
+                  label="Class summary"
+                  rows={r.classRows}
+                  rowKey={(c) => c.class_id}
+                  searchPlaceholder="Search classes"
+                  pageSize={25}
+                  columns={[
+                    { id: 'class', header: 'Class', value: (c) => c.name },
+                    { id: 'learners', header: 'Learners', align: 'right', value: (c) => c.learners, filter: 'range' },
+                    { id: 'days', header: 'Learner-days', align: 'right', value: (c) => c.learnerDays, cell: (c) => c.learnerDays.toLocaleString() },
+                    { id: 'present', header: 'Present', align: 'right', value: (c) => c.present, cell: (c) => c.present.toLocaleString(), narrowHide: true },
+                    { id: 'late', header: 'Late', align: 'right', value: (c) => c.late, narrowHide: true },
+                    { id: 'absent', header: 'Absent', align: 'right', value: (c) => c.absent, filter: 'range' },
+                    { id: 'rate', header: 'Attendance', align: 'right', value: (c) => c.rate, cell: (c) => <b>{pct(c.rate)}</b>, filter: 'range' },
+                    { id: 'chronic', header: 'Chronic', align: 'right', value: (c) => c.chronic },
+                    { id: 'flagged', header: 'Flagged', align: 'right', value: (c) => c.flagged },
+                  ]}
+                  footerRow={
+                    r.classRows.length > 1 ? (
+                      <tr style={{ fontWeight: 700 }}>
+                        <td>Whole school</td>
+                        <td className="r">{tot.learners}</td>
+                        <td className="r">{tot.days.toLocaleString()}</td>
+                        <td className="r" colSpan={2}>
+                          {tot.att.toLocaleString()} attended
+                        </td>
+                        <td className="r">{tot.absent.toLocaleString()}</td>
+                        <td className="r">{pct((tot.att / tot.days) * 100)}</td>
+                        <td className="r">{tot.chronic}</td>
+                        <td className="r">{tot.flagged}</td>
                       </tr>
-                    </thead>
-                    <tbody>
-                      {r.classRows.map((c) => (
-                        <tr key={c.class_id}>
-                          <td>{c.name}</td>
-                          <td className="r">{c.learners}</td>
-                          <td className="r">{c.learnerDays.toLocaleString()}</td>
-                          <td className="r">{c.present.toLocaleString()}</td>
-                          <td className="r">{c.late}</td>
-                          <td className="r">{c.absent}</td>
-                          <td className="r">
-                            <b>{pct(c.rate)}</b>
-                          </td>
-                          <td className="r">{c.chronic}</td>
-                          <td className="r">{c.flagged}</td>
-                        </tr>
-                      ))}
-                      {r.classRows.length > 1 && (
-                        <tr style={{ fontWeight: 700 }}>
-                          <td>Whole school</td>
-                          <td className="r">{tot.learners}</td>
-                          <td className="r">{tot.days.toLocaleString()}</td>
-                          <td className="r" colSpan={2}>
-                            {tot.att.toLocaleString()} attended
-                          </td>
-                          <td className="r">{tot.absent.toLocaleString()}</td>
-                          <td className="r">{pct((tot.att / tot.days) * 100)}</td>
-                          <td className="r">{tot.chronic}</td>
-                          <td className="r">{tot.flagged}</td>
-                        </tr>
-                      )}
-                    </tbody>
-                  </table>
-                </div>
+                    ) : undefined
+                  }
+                />
               </Card>
 
               <Card title="Definitions" className="stack" sub="Every number in this dashboard uses these definitions.">

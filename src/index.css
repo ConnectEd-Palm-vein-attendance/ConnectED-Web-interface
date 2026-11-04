@@ -349,6 +349,7 @@ p {
   display: none !important;
 }
 .content {
+  container: page / inline-size;
   padding: 24px 28px 48px;
   max-width: 1320px;
   width: 100%;
@@ -1551,7 +1552,7 @@ tr.row-active {
   margin-top: 14px;
   max-width: 90ch;
 }
-@media (max-width: 1000px) {
+@container page (max-width: 860px) {
   .map-layout {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -1691,7 +1692,7 @@ tr.row-active {
 .pin:hover .pin-tag,
 .pin:focus-visible .pin-tag,
 .pin.active .pin-tag,
-.pin.onboarded .pin-tag {
+.pin:not(.none) .pin-tag {
   opacity: 1;
 }
 
@@ -1713,4 +1714,741 @@ tr.row-active {
 .pin.none.onboarded:focus-visible .pin-tag,
 .pin.none.onboarded.active .pin-tag {
   opacity: 1;
+}
+
+/* labels beside a pin, and pin kinds */
+.pin.right .pin-tag {
+  left: 100%;
+  bottom: auto;
+  top: 50%;
+  translate: 2px -50%;
+}
+.pin.left .pin-tag {
+  left: auto;
+  right: 100%;
+  bottom: auto;
+  top: 50%;
+  translate: -2px -50%;
+}
+.pin.right .pin-tag::after,
+.pin.left .pin-tag::after {
+  display: none;
+}
+.pin-tag small {
+  display: none;
+}
+.pin:hover .pin-tag small,
+.pin:focus-visible .pin-tag small,
+.pin.active .pin-tag small {
+  display: block;
+}
+.pin.school::before {
+  inset: 8px;
+  border-width: 1.5px;
+  box-shadow: 0 0 0 3px rgba(77, 115, 217, 0.22);
+}
+.pin.school.onboarded::before {
+  inset: 6px;
+}
+.pin.school .pin-tag {
+  font-size: 9px;
+  padding: 3px 6px;
+}
+.pin.area::before {
+  inset: 8px;
+}
+.pin.area .pin-tag {
+  background: var(--tag-bg);
+}
+.pin:hover .pin-tag,
+.pin:focus-visible .pin-tag,
+.pin.active .pin-tag {
+  z-index: 5;
+}
+
+/* school view opened from the map */
+.drill {
+  display: grid;
+  gap: 16px;
+}
+.drill-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: space-between;
+}
+.drill-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  align-items: flex-end;
+  margin-top: 12px;
+}
+.school-scroll {
+  max-height: 420px;
+  overflow-y: auto;
+}
+.school-scroll thead th {
+  position: sticky;
+  top: 0;
+  background: var(--surface);
+  z-index: 1;
+}
+.search {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+.search svg {
+  position: absolute;
+  left: 10px;
+  color: var(--muted);
+  pointer-events: none;
+}
+.search .input {
+  padding-left: 30px;
+  width: 170px;
+}
+.day-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.day-chip {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  padding: 3px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  cursor: pointer;
+}
+.day-chip small {
+  font-size: 9px;
+  color: var(--muted);
+}
+.day-chip.monday {
+  margin-left: 6px;
+}
+.day-chip.in-range {
+  border-color: var(--map-accent);
+  background: color-mix(in srgb, var(--map-accent) 10%, transparent);
+}
+.day-chip:hover {
+  border-color: var(--ink);
+}
+
+/* with a school open the figures take the wider side and the map stays in view */
+.map-layout.with-school {
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+}
+
+/* ---------------------------------------------------------------- compact, collapsible sidebar */
+.shell {
+  transition: grid-template-columns 0.22s ease;
+}
+.nav {
+  padding: 14px 10px 10px;
+  gap: 2px;
+  overflow-x: hidden;
+}
+.brand {
+  padding: 0 6px 10px;
+}
+.nav a {
+  padding: 7px 10px;
+  font-size: 13.5px;
+}
+.nav-section {
+  padding: 10px 10px 4px;
+  white-space: nowrap;
+}
+.nav-label {
+  white-space: nowrap;
+}
+.collapse-btn,
+.icon-btn {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  display: inline-grid;
+  place-items: center;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--nav-ink);
+  cursor: pointer;
+}
+.collapse-btn {
+  margin-left: auto;
+}
+.collapse-btn:hover,
+.icon-btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--nav-ink-strong);
+}
+.user-card {
+  margin-top: auto;
+  padding: 7px 8px;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+}
+.user-card .avatar {
+  width: 28px;
+  height: 28px;
+  font-size: 11px;
+}
+.user-text {
+  min-width: 0;
+  flex: 1;
+}
+.user-text strong {
+  display: block;
+  color: var(--nav-ink-strong);
+  font-size: 12.5px;
+  line-height: 1.25;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.user-text span {
+  display: block;
+  font-size: 11px;
+  line-height: 1.25;
+  color: var(--nav-ink);
+}
+.user-card .user-actions {
+  gap: 0;
+}
+.as-of {
+  display: none;
+}
+@media (min-width: 1200px) {
+  .as-of {
+    display: inline;
+  }
+}
+@media (min-width: 861px) {
+  .shell.collapsed {
+    grid-template-columns: 64px 1fr;
+  }
+  .shell.collapsed .nav {
+    padding-inline: 8px;
+    align-items: stretch;
+  }
+  .shell.collapsed .brand {
+    flex-direction: column;
+    padding: 0 0 10px;
+    gap: 8px;
+  }
+  .shell.collapsed .brand-text,
+  .shell.collapsed .nav-label,
+  .shell.collapsed .user-text {
+    display: none;
+  }
+  .shell.collapsed .collapse-btn {
+    margin: 0 auto;
+  }
+  .shell.collapsed .nav-section {
+    font-size: 0;
+    padding: 6px 12px;
+  }
+  .shell.collapsed .nav-section::before {
+    content: '';
+    display: block;
+    height: 1px;
+    background: currentColor;
+    opacity: 0.25;
+  }
+  .shell.collapsed .nav a {
+    justify-content: center;
+    padding: 9px 0;
+    position: relative;
+  }
+  .shell.collapsed .nav a .count {
+    position: absolute;
+    top: 2px;
+    right: 4px;
+    margin: 0;
+    padding: 0 5px;
+    font-size: 10px;
+  }
+  .shell.collapsed .user-card {
+    flex-direction: column;
+    padding: 8px 4px;
+  }
+  .shell.collapsed .user-card .user-actions {
+    flex-direction: column;
+  }
+}
+@media (max-width: 860px) {
+  .collapse-btn {
+    display: none;
+  }
+}
+
+/* ---------------------------------------------------------------- zoom between map levels */
+.dotmap-layer {
+  position: absolute;
+  inset: 0;
+  transform-origin: var(--ox, 50%) var(--oy, 50%);
+}
+.dotmap-layer.zoom-in {
+  animation: map-zoom-in 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.dotmap-layer.zoom-out {
+  animation: map-zoom-out 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@keyframes map-zoom-in {
+  from {
+    transform: scale(0.3);
+    opacity: 0;
+  }
+  35% {
+    opacity: 1;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+@keyframes map-zoom-out {
+  from {
+    transform: scale(2.4);
+    opacity: 0;
+  }
+  35% {
+    opacity: 1;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+.panel-in {
+  animation: panel-in 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@keyframes panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.pin.active::before {
+  animation: pin-ping 1.6s ease-out 2;
+}
+@keyframes pin-ping {
+  0% {
+    box-shadow: 0 0 0 0 rgba(77, 115, 217, 0.55);
+  }
+  100% {
+    box-shadow: 0 0 0 14px rgba(77, 115, 217, 0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dotmap-layer.zoom-in,
+  .dotmap-layer.zoom-out,
+  .panel-in,
+  .pin.active::before,
+  .shell {
+    animation: none;
+    transition: none;
+  }
+}
+
+/* ---------------------------------------------------------------- the map page keeps both sides in view */
+@container page (min-width: 861px) {
+  .map-layout > * {
+    position: sticky;
+    top: 72px;
+  }
+  .map-layout > :last-child {
+    max-height: calc(100vh - 88px);
+    overflow-y: auto;
+    padding: 2px 6px 16px 2px;
+    scrollbar-width: thin;
+  }
+  .dotmap {
+    max-height: none;
+    width: min(100%, max(420px, calc((100vh - 300px) * 800 / 620)));
+  }
+}
+
+/* ---------------------------------------------------------------- the school panel, easier to move through */
+.drill {
+  gap: 14px;
+}
+.drill-section {
+  display: grid;
+  gap: 14px;
+}
+.drill-tabs {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  display: flex;
+  width: 100%;
+  box-shadow: 0 6px 10px -8px rgba(0, 0, 0, 0.25);
+}
+.drill-tabs button {
+  flex: 1;
+  height: 40px;
+  font-size: 14px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.drill .table-wrap th,
+.drill .table-wrap td {
+  padding-block: 10px;
+}
+.drill-head .area-head h2 {
+  font-size: 22px;
+}
+.drill-controls {
+  margin-top: 10px;
+  gap: 10px 14px;
+}
+@media (min-width: 861px) {
+  .shell.collapsed .nav a {
+    padding: 6px 0;
+  }
+  .shell.collapsed .user-card {
+    padding: 4px;
+    gap: 2px;
+  }
+  .shell.collapsed .user-card .avatar {
+    width: 26px;
+    height: 26px;
+  }
+}
+.user-text span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---------------------------------------------------------------- layout follows the room the page has, so collapsing the sidebar re-flows it */
+.map-layout {
+  gap: 20px;
+}
+@container page (max-width: 860px) {
+  .map-layout.with-school {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@container page (min-width: 861px) and (max-width: 1100px) {
+  .map-layout.with-school {
+    grid-template-columns: minmax(0, 4fr) minmax(0, 6fr);
+  }
+}
+.drill {
+  container: drill / inline-size;
+  gap: 18px;
+}
+.drill-section {
+  gap: 18px;
+}
+.drill .card {
+  padding: 20px 22px;
+}
+.drill-sentinel {
+  height: 1px;
+  margin-bottom: -1px;
+}
+.drill-sticky {
+  position: sticky;
+  top: 0;
+  z-index: 6;
+  background: var(--bg);
+  padding: 6px 0 10px;
+  margin-top: -6px;
+}
+.drill-sticky.stuck {
+  box-shadow: 0 10px 14px -12px rgba(0, 0, 0, 0.35);
+}
+.drill-tabs {
+  position: static;
+  box-shadow: none;
+}
+.drill-context {
+  display: flex;
+  align-items: baseline;
+  gap: 8px 14px;
+  flex-wrap: wrap;
+  padding: 0 4px 8px;
+  font-size: 13px;
+}
+.drill-context span {
+  color: var(--muted);
+}
+.drill-context span:first-of-type:not(:last-of-type)::before {
+  content: '›';
+  margin-right: 8px;
+}
+.drill-context span:last-child {
+  margin-left: auto;
+  font-weight: 700;
+  color: var(--ink);
+}
+@container page (max-width: 860px) {
+  .drill-sticky {
+    top: 62px;
+  }
+}
+@container drill (max-width: 620px) {
+  .narrow-hide {
+    display: none;
+  }
+  .drill .grid.tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .drill .card {
+    padding: 16px;
+  }
+  .drill-controls {
+    gap: 10px;
+  }
+}
+@container drill (max-width: 460px) {
+  .drill-tabs button {
+    font-size: 13px;
+    padding-inline: 6px;
+  }
+}
+.drill table th,
+.drill table td {
+  padding: 11px 10px;
+}
+@container page (min-width: 861px) {
+  .map-layout > :last-child {
+    padding-top: 0;
+  }
+}
+.drill-sticky {
+  margin-top: 0;
+}
+
+/* ---------------------------------------------------------------- data tables */
+.dt {
+  display: grid;
+  gap: 10px;
+}
+.dt-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.dt-spacer {
+  flex: 1;
+}
+.dt-search {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  flex: 1 1 200px;
+  max-width: 340px;
+}
+.dt-search svg {
+  position: absolute;
+  left: 10px;
+  color: var(--muted);
+  pointer-events: none;
+}
+.dt-search .input {
+  width: 100%;
+  padding-left: 32px;
+}
+.dt-btn {
+  height: 36px;
+}
+.dt-badge {
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--primary, #1f5f45);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  display: inline-grid;
+  place-items: center;
+}
+.dt-pop {
+  position: relative;
+}
+.dt-panel {
+  position: absolute;
+  top: calc(100% + 6px);
+  z-index: 30;
+  min-width: 250px;
+  max-width: min(360px, 88vw);
+  padding: 14px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: 0 14px 34px -10px rgba(0, 0, 0, 0.3);
+}
+.dt-panel.left {
+  left: 0;
+}
+.dt-panel.right {
+  right: 0;
+}
+.dt-filters,
+.dt-cols {
+  display: grid;
+  gap: 12px;
+}
+.dt-filters .select,
+.dt-filters .input {
+  width: 100%;
+}
+.dt-range {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.dt-sub {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.dt-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  cursor: pointer;
+}
+.dt-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  align-items: center;
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface-2, var(--surface));
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.chip:hover {
+  border-color: var(--ink);
+}
+.th-sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-transform: inherit;
+  letter-spacing: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.th-sort .idle {
+  opacity: 0.35;
+}
+.th-sort:hover .idle,
+.th-sort.on {
+  opacity: 1;
+}
+th.r .th-sort {
+  flex-direction: row-reverse;
+}
+.dt-scroll {
+  overflow-y: auto;
+}
+.dt-scroll thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--surface);
+}
+.dt.dense th,
+.dt.dense td {
+  padding-block: 5px;
+}
+.dt-expanded > td {
+  background: var(--surface-2, transparent);
+}
+.dt-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+  color: var(--muted);
+}
+.dt-size {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.dt-size .select {
+  height: 30px;
+  padding: 0 6px;
+}
+.dt-pager {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+}
+.dt-pager .btn {
+  height: 30px;
+  min-width: 30px;
+  padding: 0 8px;
+  justify-content: center;
+}
+.dt-num.on {
+  background: var(--ink);
+  color: var(--surface);
+  border-color: var(--ink);
+}
+.dt-gap {
+  padding: 0 4px;
+}
+@media (max-width: 700px) {
+  .dt-foot {
+    justify-content: flex-start;
+  }
+}
+
+.area-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 150px;
+}
+.area-cell .area-bar {
+  flex: 1;
+}
+.dt-panel {
+  max-height: min(70vh, 460px);
+  overflow-y: auto;
+}
+.dt-panel.left {
+  min-width: min(320px, 88vw);
 }

@@ -221,6 +221,8 @@ export interface Network {
   children: Map<string, string[]>
   stats: Map<string, AreaStats>
   wardSchools: Map<string, NetSchool[]>
+  /** every school by id */
+  schools: Map<string, NetSchool>
 }
 
 export const COUNTRY_ID = 'KENYA'
@@ -229,6 +231,7 @@ export function buildNetwork(hierarchy: Hierarchy, termId: string, onboarded: Lo
   const nodes: Network['nodes'] = new Map([[COUNTRY_ID, { level: 'country', id: COUNTRY_ID, name: 'Kenya', parent: null, ll: null }]])
   const children: Network['children'] = new Map([[COUNTRY_ID, []]])
   const wardSchools: Network['wardSchools'] = new Map()
+  const schoolIndex: Network['schools'] = new Map()
   const sums = new Map<string, Sum>()
   const country = zero()
 
@@ -255,6 +258,7 @@ export function buildNetwork(hierarchy: Hierarchy, termId: string, onboarded: Lo
           ]
         }
         wardSchools.set(ward.id, schools)
+        for (const sc of schools) schoolIndex.set(sc.id, sc)
         const wSum = zero()
         for (const s of schools) add(wSum, s)
         sums.set(ward.id, wSum)
@@ -270,7 +274,7 @@ export function buildNetwork(hierarchy: Hierarchy, termId: string, onboarded: Lo
 
   const stats = new Map<string, AreaStats>()
   for (const [id, s] of sums) stats.set(id, toStats(s))
-  return { hierarchy, nodes, children, stats, wardSchools }
+  return { hierarchy, nodes, children, stats, wardSchools, schools: schoolIndex }
 }
 
 export interface AreaView {
@@ -284,6 +288,22 @@ export interface AreaView {
   onboarded: { wardId: string; school_id: string; name: string; ll: LonLat }[]
   /** only at ward level */
   schools: NetSchool[] | null
+  /** county and constituency levels: every school inside, placed on the map */
+  mapSchools: MapSchool[]
+}
+
+export interface MapSchool {
+  school: NetSchool
+  ll: LonLat
+  ward: string
+  constituency: string
+}
+
+/** The county, constituency and ward a school sits in. */
+export function placeOf(net: Network, school: NetSchool): AreaNode[] {
+  const out: AreaNode[] = []
+  for (let n = net.nodes.get(school.wardId); n && n.level !== 'country'; n = n.parent ? net.nodes.get(n.parent) : undefined) out.unshift({ level: n.level, id: n.id, name: n.name })
+  return out
 }
 
 export function describe(net: Network, id: string | null): AreaView {
@@ -292,6 +312,22 @@ export function describe(net: Network, id: string | null): AreaView {
   const path: AreaNode[] = []
   for (let n = net.nodes.get(key); n; n = n.parent ? net.nodes.get(n.parent) : undefined) path.unshift({ level: n.level, id: n.id, name: n.name })
   const kids = (net.children.get(key) ?? []).map((cid) => ({ node: { level: net.nodes.get(cid)!.level, id: cid, name: net.nodes.get(cid)!.name }, stats: net.stats.get(cid)!, ll: net.nodes.get(cid)!.ll }))
+  // inside a county or constituency every school gets a pin; schools sharing a ward fan out around its centre
+  const mapSchools: MapSchool[] = []
+  if (node.level === 'county' || node.level === 'constituency') {
+    for (const cid of node.level === 'county' ? (net.children.get(key) ?? []) : [key]) {
+      for (const wid of net.children.get(cid) ?? []) {
+        const w = net.nodes.get(wid)!
+        const list = net.wardSchools.get(wid) ?? []
+        if (!w.ll) continue
+        list.forEach((school, i) => {
+          const a = (i / list.length) * 2 * Math.PI + 0.6
+          const r = list.length > 1 ? 0.011 : 0
+          mapSchools.push({ school, ll: [w.ll![0] + Math.cos(a) * r, w.ll![1] + Math.sin(a) * r], ward: w.name, constituency: net.nodes.get(cid)!.name })
+        })
+      }
+    }
+  }
   return {
     node: { level: node.level, id: node.id, name: node.name },
     ll: node.ll,
@@ -303,5 +339,6 @@ export function describe(net: Network, id: string | null): AreaView {
         ? [...net.wardSchools.values()].flat().filter((x) => x.detailed && x.school_id && net.nodes.get(x.wardId)?.ll).map((x) => ({ wardId: x.wardId, school_id: x.school_id!, name: x.name, ll: net.nodes.get(x.wardId)!.ll! }))
         : [],
     schools: node.level === 'ward' ? (net.wardSchools.get(key) ?? []) : null,
+    mapSchools,
   }
 }

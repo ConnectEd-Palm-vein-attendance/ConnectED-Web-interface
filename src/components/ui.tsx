@@ -3,6 +3,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { Lock } from 'lucide-react'
 import { AccessDenied } from '../data/api'
 import type { AttendanceStatus } from '../data/types'
+import { DataTable } from './DataTable'
 import { fmtDay, STATUS_LABEL, STATUS_LETTER } from '../lib/format'
 
 // ---------------------------------------------------------------- data loading
@@ -143,30 +144,23 @@ export function ChartCard({
           {chart}
         </>
       ) : (
-        <div className="table-wrap" style={{ maxHeight: 320, overflowY: 'auto' }}>
-          <table>
-            <thead>
-              <tr>
-                {table.head.map((h, i) => (
-                  <th key={h} className={table.alignRight?.includes(i) ? 'r' : undefined}>
-                    {h}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {table.rows.map((r, i) => (
-                <tr key={i}>
-                  {r.map((c, j) => (
-                    <td key={j} className={table.alignRight?.includes(j) ? 'r' : undefined}>
-                      {c}
-                    </td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <DataTable
+          label={`${title} table`}
+          rows={table.rows.map((cells, i) => ({ i, cells }))}
+          rowKey={(r) => String(r.i)}
+          pageSize={10}
+          maxHeight={360}
+          columns={table.head.map((h, i) => ({
+            id: String(i),
+            header: h,
+            align: table.alignRight?.includes(i) ? ('right' as const) : undefined,
+            value: (r: { cells: ReactNode[] }) => {
+              const c = r.cells[i]
+              return typeof c === 'string' || typeof c === 'number' ? c : ''
+            },
+            cell: (r: { cells: ReactNode[] }) => r.cells[i],
+          }))}
+        />
       )}
       {extra}
     </Card>

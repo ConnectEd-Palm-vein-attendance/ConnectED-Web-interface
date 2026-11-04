@@ -13,4 +13,7 @@ export const SCHOOLS: School[] = [
   { school_id: 'SCH-0005', name: 'Jitegemee Primary School', county: 'Busia', constituency: 'Funyula', ward: 'Nangina' },
 ]
 
-export const schoolById = (id: string) => SCHOOLS.find((s) => s.school_id === id)
+/** Schools that exist only on the national map, registered when someone opens them. */
+const onTheMap = new Map<string, School>()
+export const registerSchool = (school: School) => void onTheMap.set(school.school_id, school)
+export const schoolById = (id: string) => SCHOOLS.find((s) => s.school_id === id) ?? onTheMap.get(id)

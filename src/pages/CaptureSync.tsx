@@ -2,6 +2,7 @@ import { Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Too
 import { getCaptureQuality, getMeta } from '../data/api'
 import { can } from '../data/roles'
 import { useSession } from '../state/session'
+import { DataTable } from '../components/DataTable'
 import { axisProps, Card, ChartCard, Denied, Loaded, PageHead, Swatch, Tile, Tip, useApi } from '../components/ui'
 import { fmtLong, fmtMinutes, fmtShort, fmtStamp, pct } from '../lib/format'
 
@@ -176,41 +177,39 @@ export default function CaptureSync() {
                 />
 
                 <Card title="Scanner phones" sub="Fallback = learners enrolled for palm who were checked in by QR or manually instead.">
-                  <div className="table-wrap">
-                    <table>
-                      <thead>
-                        <tr>
-                          <th>Device</th>
-                          <th>Class</th>
-                          <th className="r">Fallback (term)</th>
-                          <th className="r">Fallback (last 2 wks)</th>
-                          <th className="r">Signal at register</th>
-                          <th className="r">Duplicates ignored</th>
-                          <th className="r">Retries</th>
-                          <th>Last sync</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {c.devices.map((d) => (
-                          <tr key={d.device_id}>
-                            <td>
-                              <b>{d.device_id}</b>
-                              <div className="muted small">{d.platform}</div>
-                            </td>
-                            <td>{d.className}</td>
-                            <td className="r">{pct(d.fallbackRate)}</td>
-                            <td className="r">
-                              {d.fallbackRecent > 10 ? <span className="badge fallback">{pct(d.fallbackRecent)} · check scanner</span> : pct(d.fallbackRecent)}
-                            </td>
-                            <td className="r">{pct(d.onlineShare, 0)} of days</td>
-                            <td className="r">{d.duplicates}</td>
-                            <td className="r">{d.failedAttempts}</td>
-                            <td className="small">{d.lastSync ? fmtStamp(d.lastSync) : '–'}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
+                  <DataTable
+                    label="Scanner phones"
+                    rows={c.devices}
+                    rowKey={(d) => d.device_id}
+                    searchPlaceholder="Search phones or classes"
+                    columns={[
+                      {
+                        id: 'device',
+                        header: 'Device',
+                        value: (d) => d.device_id,
+                        cell: (d) => (
+                          <>
+                            <b>{d.device_id}</b>
+                            <div className="muted small">{d.platform}</div>
+                          </>
+                        ),
+                      },
+                      { id: 'class', header: 'Class', value: (d) => d.className, filter: 'select' },
+                      { id: 'fb', header: 'Fallback (term)', align: 'right', value: (d) => d.fallbackRate, cell: (d) => pct(d.fallbackRate), filter: 'range' },
+                      {
+                        id: 'fb2',
+                        header: 'Fallback (last 2 wks)',
+                        align: 'right',
+                        value: (d) => d.fallbackRecent,
+                        filter: 'range',
+                        cell: (d) => (d.fallbackRecent > 10 ? <span className="badge fallback">{pct(d.fallbackRecent)} · check scanner</span> : pct(d.fallbackRecent)),
+                      },
+                      { id: 'online', header: 'Signal at register', align: 'right', value: (d) => d.onlineShare, cell: (d) => `${pct(d.onlineShare, 0)} of days` },
+                      { id: 'dup', header: 'Duplicates ignored', align: 'right', value: (d) => d.duplicates },
+                      { id: 'retry', header: 'Retries', align: 'right', value: (d) => d.failedAttempts },
+                      { id: 'sync', header: 'Last sync', value: (d) => d.lastSync ?? '', cell: (d) => <span className="small">{d.lastSync ? fmtStamp(d.lastSync) : '–'}</span> },
+                    ]}
+                  />
                 </Card>
 
                 <div className="note">

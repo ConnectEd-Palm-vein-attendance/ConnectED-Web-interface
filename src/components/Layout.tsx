@@ -11,6 +11,8 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
+  PanelLeftClose,
+  PanelLeftOpen,
   Monitor,
   Moon,
   ScrollText,
@@ -44,6 +46,22 @@ export function Layout() {
   const { user, signOut } = useAuth()
   const navigate = useNavigate()
   const [open, setOpen] = useState(false)
+  const [collapsed, setCollapsed] = useState(() => {
+    try {
+      return localStorage.getItem('ce.nav') === 'collapsed'
+    } catch {
+      return false
+    }
+  })
+  const toggleNav = () =>
+    setCollapsed((c) => {
+      try {
+        localStorage.setItem('ce.nav', c ? 'open' : 'collapsed')
+      } catch {
+        /* the sidebar just won't remember */
+      }
+      return !c
+    })
   const loc = useLocation()
   useEffect(() => setOpen(false), [loc.pathname])
 
@@ -73,9 +91,9 @@ export function Layout() {
   ]
   const visible = (xs: Item[]) => xs.filter((i) => can(session.role, i.area))
   const link = (i: Item) => (
-    <NavLink key={i.to} to={i.to} className={({ isActive }) => (isActive ? 'active' : undefined)}>
+    <NavLink key={i.to} to={i.to} className={({ isActive }) => (isActive ? 'active' : undefined)} title={collapsed ? i.label : undefined}>
       {i.icon}
-      {i.label}
+      <span className="nav-label">{i.label}</span>
       {i.badge && flags.data && flags.data.length > 0 && <span className="count">{flags.data.length}</span>}
     </NavLink>
   )
@@ -89,53 +107,51 @@ export function Layout() {
   ]
 
   return (
-    <div className={`shell ${open ? 'nav-open' : ''}`}>
+    <div className={`shell ${open ? 'nav-open' : ''} ${collapsed ? 'collapsed' : ''}`}>
       <nav className="nav" aria-label="Main">
         <div className="brand">
           <div className="brand-mark">
             <Fingerprint size={20} />
           </div>
-          <div>
+          <div className="brand-text">
             <strong>ConnectEd</strong>
             <span>Attendance analytics</span>
           </div>
+          <button className="collapse-btn" onClick={toggleNav} aria-label={collapsed ? 'Expand the sidebar' : 'Collapse the sidebar'} title={collapsed ? 'Expand the sidebar' : 'Collapse the sidebar'}>
+            {collapsed ? <PanelLeftOpen size={17} /> : <PanelLeftClose size={17} />}
+          </button>
         </div>
         {visible(main).map(link)}
         {adminItems.length > 0 && <div className="nav-section">{isAdmin ? 'Administration' : 'Records'}</div>}
         {adminItems.map(link)}
-        <div className="nav-foot">
-          Data as of {fmtLong(meta.asOf(session.termId))}.
-          <br />
-          English only. No biometric data is shown or stored here.
-        </div>
         {user && (
           <div className="user-card">
-            <div className="user-id">
-              <span className="avatar" aria-hidden>
-                {user.name
-                  .split(/\s+/)
-                  .map((p) => p[0])
-                  .slice(0, 2)
-                  .join('')
-                  .toUpperCase()}
-              </span>
-              <div>
-                <strong>{user.name}</strong>
-                <span>{ROLE_LABEL[user.role]}</span>
-              </div>
+            <span className="avatar" aria-hidden title={`${user.name}, ${ROLE_LABEL[user.role]}`}>
+              {user.name
+                .split(/\s+/)
+                .map((p) => p[0])
+                .slice(0, 2)
+                .join('')
+                .toUpperCase()}
+            </span>
+            <div className="user-text">
+              <strong>{user.name}</strong>
+              <span>{ROLE_LABEL[user.role]}</span>
             </div>
             <div className="user-actions">
-              <button className="nav-btn" onClick={() => navigate('/change-password')}>
-                <KeyRound size={15} /> Password
+              <button className="icon-btn" onClick={() => navigate('/change-password')} aria-label="Change password" title="Change password">
+                <KeyRound size={15} />
               </button>
               <button
-                className="nav-btn"
+                className="icon-btn"
+                aria-label="Sign out"
+                title="Sign out"
                 onClick={() => {
                   signOut()
                   navigate('/login', { replace: true })
                 }}
               >
-                <LogOut size={15} /> Sign out
+                <LogOut size={15} />
               </button>
             </div>
           </div>
@@ -164,9 +180,10 @@ export function Layout() {
               <div className="school">{general && session.role === 'SYSTEM_ADMIN' ? 'All schools' : meta.school.name}</div>
             )}
           </div>
-          <span className="synthetic-pill" title={meta.note}>
+          <span className="synthetic-pill" title={`${meta.note} English only. No biometric data is shown or stored here.`}>
             Synthetic data
           </span>
+          <span className="muted small as-of">Data as of {fmtLong(meta.asOf(session.termId))}</span>
           <div className="spacer" />
           {showTerm && (
           <label className="field">

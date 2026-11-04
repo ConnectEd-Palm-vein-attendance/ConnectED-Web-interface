@@ -6,9 +6,9 @@
  * Access rules enforced here mirror the CSG resolver checks: role, assigned class,
  * and field minimisation. No biometric data exists anywhere in this app.
  */
-import { generateDataset, weekday } from './synthetic'
-import { SCHOOLS, schoolById } from './schools'
-import { buildNetwork, describe, type Figures, type Hierarchy, type Network } from './network'
+import { generateDataset, generateNetworkDataset, weekday } from './synthetic'
+import { SCHOOLS, registerSchool, schoolById } from './schools'
+import { buildNetwork, describe, placeOf, type Figures, type Hierarchy, type Network } from './network'
 import { evaluate, rate, type AbsenceRules, type Flag } from './rules'
 import { ROLE_LABEL, rolesFor } from './roles'
 import type { AttendanceRecord, AttendanceStatus, CaptureMethod, Dataset, Role, Student, Term } from './types'
@@ -21,6 +21,8 @@ interface SchoolCtx {
   byStudent: Map<string, AttendanceRecord[]>
 }
 const ctxCache = new Map<string, SchoolCtx>()
+/** schools that exist on the map as summary figures only: the figures their register is generated to match */
+const networkSpecs = new Map<string, { learners: number; attendance: number; termId: string }>()
 function ctx(s: { schoolId: string; userSchoolId?: string | null }): SchoolCtx {
   // Everyone except a system administrator is confined to their own school.
   if (s.userSchoolId && s.userSchoolId !== s.schoolId) throw new AccessDenied("This isn't your school.")
@@ -28,7 +30,8 @@ function ctx(s: { schoolId: string; userSchoolId?: string | null }): SchoolCtx {
   if (!c) {
     const school = schoolById(s.schoolId)
     if (!school) throw new AccessDenied('Unknown school.')
-    const ds = generateDataset(school)
+    const spec = networkSpecs.get(s.schoolId)
+    const ds = spec ? generateNetworkDataset(school, spec) : generateDataset(school)
     const byStudent = new Map<string, AttendanceRecord[]>()
     for (const r of ds.records) {
       const list = byStudent.get(r.student_id)
@@ -271,8 +274,7 @@ function realFigures(s: Session, schoolId: string, rules: AbsenceRules): Figures
 let hierarchyPromise: Promise<Hierarchy> | null = null
 const networkCache = new Map<string, Network>()
 
-export async function getMapArea(s: Session, rules: AbsenceRules, areaId: string | null) {
-  allow(s, rolesFor('map'), 'the national map')
+async function networkFor(s: Session, rules: AbsenceRules): Promise<Network> {
   hierarchyPromise ??= fetch(new URL('../assets/geo/hierarchy.json', import.meta.url).href).then((r) => r.json() as Promise<Hierarchy>)
   const hierarchy = await hierarchyPromise
   const key = `${s.termId}|${JSON.stringify(rules)}`
@@ -281,7 +283,135 @@ export async function getMapArea(s: Session, rules: AbsenceRules, areaId: string
     net = buildNetwork(hierarchy, s.termId, SCHOOLS, (id) => realFigures(s, id, rules))
     networkCache.set(key, net)
   }
-  return describe(net, areaId)
+  return net
+}
+
+export async function getMapArea(s: Session, rules: AbsenceRules, areaId: string | null) {
+  allow(s, rolesFor('map'), 'the national map')
+  return describe(await networkFor(s, rules), areaId)
+}
+
+// ---------------------------------------------------------------- one school, opened from the map
+export interface DrillOpts {
+  termId: string
+  from?: string | null
+  to?: string | null
+  classId?: string | null
+}
+interface Tally {
+  present: number
+  late: number
+  absent: number
+}
+const tally = (): Tally => ({ present: 0, late: 0, absent: 0 })
+const bump = (t: Tally, st: AttendanceStatus) => {
+  if (st === 'PRESENT') t.present++
+  else if (st === 'LATE') t.late++
+  else t.absent++
+}
+const tallyRate = (t: Tally) => {
+  const n = t.present + t.late + t.absent
+  return n ? ((t.present + t.late) / n) * 100 : NaN
+}
+
+/**
+ * Everything the map's school view shows: the school's classes and teachers, its numbers for
+ * any day or span of days in a term, and (with a class chosen) that class's learners.
+ * Schools that exist on the map as summary figures get a full register built to match them.
+ */
+export async function getSchoolDrill(s: Session, rules: AbsenceRules, netId: string, o: DrillOpts) {
+  allow(s, rolesFor('map'), 'school detail on the map')
+  const net = await networkFor(s, rules)
+  const ns = net.schools.get(netId)
+  if (!ns) throw new Error('School not found.')
+  const place = placeOf(net, ns)
+  let dsId: string
+  if (ns.detailed && ns.school_id) dsId = ns.school_id
+  else {
+    dsId = ns.id
+    if (!schoolById(dsId)) registerSchool({ school_id: dsId, name: ns.name, county: place[0]?.name ?? '', constituency: place[1]?.name, ward: place[2]?.name })
+    if (!networkSpecs.has(dsId)) networkSpecs.set(dsId, { learners: ns.learners, attendance: ns.attendance, termId: s.termId })
+  }
+  await sleep() // lets the loading state paint before the register is built
+  const sc: Session = { ...s, schoolId: dsId, termId: o.termId }
+  const { ds, byStudent } = ctx(sc)
+  const term = ds.terms.find((x) => x.term_id === o.termId) ?? ds.terms[ds.terms.length - 1]
+  const days = ds.schoolDays[term.term_id]
+  const snap = (d?: string | null) => (d ? (days.filter((x) => x <= d).pop() ?? days[0]) : null)
+  const to = snap(o.to) ?? days[days.length - 1]
+  let from = snap(o.from) ?? to
+  if (from > to) from = to
+
+  const classId = o.classId && ds.classes.some((c) => c.class_id === o.classId) ? o.classId : null
+  const inRange = (d: string) => d >= from && d <= to
+  const whole = tally()
+  const perClass = new Map<string, Tally>()
+  const perClassTerm = new Map<string, Tally>()
+  const perDay = new Map<string, Tally>()
+  const perStudent = new Map<string, Tally>()
+  const get = (m: Map<string, Tally>, k: string) => {
+    let t = m.get(k)
+    if (!t) m.set(k, (t = tally()))
+    return t
+  }
+  for (const r of ds.records) {
+    if (!inTerm(r, term)) continue
+    bump(get(perClassTerm, r.class_id), r.status)
+    if (!classId || r.class_id === classId) bump(get(perDay, r.date), r.status)
+    if (inRange(r.date)) {
+      bump(whole, r.status)
+      bump(get(perClass, r.class_id), r.status)
+      if (r.class_id === classId) bump(get(perStudent, r.student_id), r.status)
+    }
+  }
+
+  const flags = flagsSync(sc, rules)
+  const flaggedIds = new Set(flags.map((f) => f.student.student_id))
+  const learnersIn = (cid: string) => ds.students.filter((x) => x.class_id === cid).length
+  const classes = ds.classes.map((c) => {
+    const t = perClass.get(c.class_id) ?? tally()
+    return {
+      cls: c,
+      teacher: ds.teachers.find((x) => x.teacher_id === c.teacher_id)!,
+      learners: learnersIn(c.class_id),
+      ...t,
+      rate: tallyRate(t),
+      termRate: tallyRate(perClassTerm.get(c.class_id) ?? tally()),
+      flagged: flags.filter((f) => f.student.class_id === c.class_id).length,
+    }
+  })
+
+  const detail = classId
+    ? {
+        cls: ds.classes.find((c) => c.class_id === classId)!,
+        teacher: classes.find((c) => c.cls.class_id === classId)!.teacher,
+        singleDay: from === to,
+        rows: ds.students
+          .filter((x) => x.class_id === classId)
+          .sort((a, b) => a.last_name.localeCompare(b.last_name) || a.first_name.localeCompare(b.first_name))
+          .map((st) => {
+            const t = perStudent.get(st.student_id) ?? tally()
+            const hist = (byStudent.get(st.student_id) ?? []).filter((r) => inTerm(r, term))
+            const cells: Record<string, AttendanceStatus> = {}
+            for (const r of hist) cells[r.date] = r.status
+            return { student: st, ...t, rate: tallyRate(t), termRate: rate(hist), cells, flagged: flaggedIds.has(st.student_id) }
+          }),
+      }
+    : null
+
+  return {
+    school: { name: ns.name, detailed: ns.detailed, dashboardId: ns.detailed ? ns.school_id : undefined, place },
+    terms: ds.terms,
+    term,
+    days,
+    from,
+    to,
+    totals: { ...whole, rate: tallyRate(whole), learners: ds.students.length, flagged: flags.length, highFlags: flags.filter((f) => f.severity === 'HIGH').length },
+    daily: days.map((d) => ({ date: d, rate: tallyRate(perDay.get(d) ?? tally()) })),
+    classes,
+    teachers: ds.teachers.filter((t) => t.teacher_id !== 'TCH-AD').map((t) => ({ teacher: t, cls: ds.classes.find((c) => c.teacher_id === t.teacher_id) ?? null })),
+    detail,
+  }
 }
 
 // ---------------------------------------------------------------- class register

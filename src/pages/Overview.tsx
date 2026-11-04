@@ -4,6 +4,7 @@ import { getOverview, type DayPoint } from '../data/api'
 import { can } from '../data/roles'
 import { useSession } from '../state/session'
 import { axisProps, Card, ChartCard, Loaded, PageHead, Tile, Tip, useApi } from '../components/ui'
+import { DataTable } from '../components/DataTable'
 import { fmtDay, fmtLong, fmtShort, pct, pctTicks, pp, REASON_LABEL } from '../lib/format'
 import type { ReasonCode } from '../data/types'
 
@@ -129,27 +130,19 @@ export default function Overview() {
                       )
                     })}
                   </div>
-                  <div className="table-wrap" style={{ marginTop: 16 }}>
-                    <table>
-                      <thead>
-                        <tr>
-                          <th>Class</th>
-                          <th className="r">Term rate</th>
-                          <th className="r">Last day</th>
-                          <th className="r">Flagged</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {o.byClass.map((c) => (
-                          <tr key={c.class_id}>
-                            <td>{c.name}</td>
-                            <td className="r">{pct(c.rate)}</td>
-                            <td className="r">{pct(c.todayRate, 0)}</td>
-                            <td className="r">{c.flagged}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
+                  <div style={{ marginTop: 16 }}>
+                    <DataTable
+                      label="Classes this term"
+                      rows={o.byClass}
+                      rowKey={(c) => c.class_id}
+                      searchPlaceholder="Search classes"
+                      columns={[
+                        { id: 'class', header: 'Class', value: (c) => c.name },
+                        { id: 'rate', header: 'Term rate', align: 'right', value: (c) => c.rate, cell: (c) => pct(c.rate), filter: 'range' },
+                        { id: 'today', header: 'Last day', align: 'right', value: (c) => c.todayRate, cell: (c) => pct(c.todayRate, 0), filter: 'range' },
+                        { id: 'flagged', header: 'Flagged', align: 'right', value: (c) => c.flagged, filter: 'range' },
+                      ]}
+                    />
                   </div>
                 </Card>
               </div>

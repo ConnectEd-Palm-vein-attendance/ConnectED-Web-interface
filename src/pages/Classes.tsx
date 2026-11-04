@@ -3,6 +3,7 @@ import { ChevronRight } from 'lucide-react'
 import { getMeta, getTermReport } from '../data/api'
 import { useSession } from '../state/session'
 import { Card, Loaded, PageHead, useApi } from '../components/ui'
+import { DataTable } from '../components/DataTable'
 import { pct } from '../lib/format'
 
 export default function Classes() {
@@ -15,45 +16,47 @@ export default function Classes() {
       <Loaded q={q}>
         {(r) => (
           <Card>
-            <div className="table-wrap">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Class</th>
-                    <th>Class teacher</th>
-                    <th className="r">Learners</th>
-                    <th className="r">Attendance</th>
-                    <th className="r">Chronically absent</th>
-                    <th className="r">Flagged</th>
-                    <th />
-                  </tr>
-                </thead>
-                <tbody>
-                  {r.classRows.map((c) => {
-                    const cls = meta.classes.find((x) => x.class_id === c.class_id)!
-                    return (
-                      <tr key={c.class_id}>
-                        <td>
-                          <Link className="learner-name" to={`/classes/${c.class_id}`}>
-                            {c.name}
-                          </Link>
-                        </td>
-                        <td>{meta.teachers.find((t) => t.teacher_id === cls.teacher_id)?.name}</td>
-                        <td className="r">{c.learners}</td>
-                        <td className="r">{pct(c.rate)}</td>
-                        <td className="r">{c.chronic}</td>
-                        <td className="r">{c.flagged > 0 ? <span className="badge watch">{c.flagged}</span> : '0'}</td>
-                        <td className="r">
-                          <Link to={`/classes/${c.class_id}`} aria-label={`Open ${c.name}`}>
-                            <ChevronRight size={18} />
-                          </Link>
-                        </td>
-                      </tr>
-                    )
-                  })}
-                </tbody>
-              </table>
-            </div>
+            <DataTable
+              label="Classes"
+              rows={r.classRows}
+              rowKey={(c) => c.class_id}
+              searchPlaceholder="Search classes or teachers"
+              defaultSort={{ id: 'class', dir: 'asc' }}
+              columns={[
+                {
+                  id: 'class',
+                  header: 'Class',
+                  value: (c) => c.name,
+                  cell: (c) => (
+                    <Link className="learner-name" to={`/classes/${c.class_id}`}>
+                      {c.name}
+                    </Link>
+                  ),
+                },
+                {
+                  id: 'teacher',
+                  header: 'Class teacher',
+                  filter: 'select',
+                  value: (c) => meta.teachers.find((t) => t.teacher_id === meta.classes.find((x) => x.class_id === c.class_id)?.teacher_id)?.name ?? '',
+                },
+                { id: 'learners', header: 'Learners', align: 'right', value: (c) => c.learners, filter: 'range' },
+                { id: 'rate', header: 'Attendance', align: 'right', value: (c) => c.rate, cell: (c) => pct(c.rate), filter: 'range' },
+                { id: 'chronic', header: 'Chronically absent', align: 'right', value: (c) => c.chronic, filter: 'range' },
+                { id: 'flagged', header: 'Flagged', align: 'right', value: (c) => c.flagged, filter: 'range', cell: (c) => (c.flagged > 0 ? <span className="badge watch">{c.flagged}</span> : '0') },
+                {
+                  id: 'open',
+                  header: <span className="visually-hidden">Open</span>,
+                  always: true,
+                  noCsv: true,
+                  align: 'right',
+                  cell: (c) => (
+                    <Link to={`/classes/${c.class_id}`} aria-label={`Open ${c.name}`}>
+                      <ChevronRight size={18} />
+                    </Link>
+                  ),
+                },
+              ]}
+            />
           </Card>
         )}
       </Loaded>

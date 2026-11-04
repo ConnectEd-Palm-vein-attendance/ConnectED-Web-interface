@@ -7,6 +7,7 @@ import { CREATABLE_ROLES, ROLE_BLURB, ROLE_LABEL, can } from '../data/roles'
 import type { Role } from '../data/types'
 import { useAuth } from '../state/auth'
 import { Card, Denied, PageHead } from '../components/ui'
+import { DataTable } from '../components/DataTable'
 import { fmtLong } from '../lib/format'
 
 const meta = getMeta()
@@ -97,6 +98,8 @@ export default function Accounts() {
     }
   }
 
+  const scopeOf = (a: PublicAccount) => (a.role === 'SYSTEM_ADMIN' ? 'All schools' : a.role === 'CLASS_TEACHER' ? (meta.classes.find((c) => c.class_id === a.classId)?.name ?? a.classId ?? '') : (schoolById(a.schoolId ?? '')?.name ?? a.schoolId ?? ''))
+
   return (
     <>
       <PageHead
@@ -112,67 +115,59 @@ export default function Accounts() {
         )}
         <div className="two-one">
           <Card title="People with access" sub={accounts ? `${accounts.length} account${accounts.length === 1 ? '' : 's'}` : 'Loading…'}>
-            <div className="table-wrap">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Name</th>
-                    <th>Role</th>
-                    <th>Scope</th>
-                    <th>Status</th>
-                    <th>Last sign-in</th>
-                    <th />
-                  </tr>
-                </thead>
-                <tbody>
-                  {(accounts ?? []).map((a) => {
-                    const manage = canManage(actor, a)
-                    return (
-                      <tr key={a.id}>
-                        <td>
-                          <strong>{a.name}</strong>
-                          <div className="muted small">{a.email}</div>
-                        </td>
-                        <td>{ROLE_LABEL[a.role]}</td>
-                        <td className="small">
-                          {a.role === 'SYSTEM_ADMIN' ? 'All schools' : a.role === 'CLASS_TEACHER' ? (meta.classes.find((c) => c.class_id === a.classId)?.name ?? a.classId) : (schoolById(a.schoolId ?? '')?.name ?? a.schoolId)}
-                        </td>
-                        <td>
-                          {!a.active ? (
-                            <span className="badge neutral">Disabled</span>
-                          ) : a.mustChangePassword ? (
-                            <span className="badge watch">Awaiting first sign-in</span>
-                          ) : (
-                            <span className="badge ok">Active</span>
-                          )}
-                        </td>
-                        <td className="small">{a.lastLoginAt ? fmtLong(a.lastLoginAt.slice(0, 10)) : 'Never'}</td>
-                        <td>
-                          {a.id === actor.id ? (
-                            <span className="muted small">You</span>
-                          ) : (
-                            manage && (
-                              <span className="row-actions">
-                                <button
-                                  className="btn"
-                                  title="Issue a new temporary password"
-                                  onClick={() => act(async () => setReveal({ email: a.email, password: await resetPassword(a.id) }))}
-                                >
-                                  <KeyRound size={14} /> Reset
-                                </button>
-                                <button className="btn" onClick={() => act(() => setActive(a.id, !a.active))}>
-                                  <Power size={14} /> {a.active ? 'Disable' : 'Enable'}
-                                </button>
-                              </span>
-                            )
-                          )}
-                        </td>
-                      </tr>
-                    )
-                  })}
-                </tbody>
-              </table>
-            </div>
+            <DataTable
+              label="People with access"
+              rows={accounts ?? []}
+              rowKey={(a) => a.id}
+              searchPlaceholder="Search names, emails or schools"
+              pageSize={10}
+              defaultSort={{ id: 'name', dir: 'asc' }}
+              columns={[
+                {
+                  id: 'name',
+                  header: 'Name',
+                  value: (a) => a.name,
+                  cell: (a) => (
+                    <>
+                      <strong>{a.name}</strong>
+                      <div className="muted small">{a.email}</div>
+                    </>
+                  ),
+                },
+                { id: 'email', header: 'Email', hidden: true, value: (a) => a.email },
+                { id: 'role', header: 'Role', filter: 'select', value: (a) => ROLE_LABEL[a.role] },
+                { id: 'scope', header: 'Scope', filter: 'select', value: (a) => scopeOf(a), cell: (a) => <span className="small">{scopeOf(a)}</span> },
+                {
+                  id: 'status',
+                  header: 'Status',
+                  filter: 'select',
+                  value: (a) => (!a.active ? 'Disabled' : a.mustChangePassword ? 'Awaiting first sign-in' : 'Active'),
+                  cell: (a) => (!a.active ? <span className="badge neutral">Disabled</span> : a.mustChangePassword ? <span className="badge watch">Awaiting first sign-in</span> : <span className="badge ok">Active</span>),
+                },
+                { id: 'last', header: 'Last sign-in', value: (a) => a.lastLoginAt ?? '', cell: (a) => <span className="small">{a.lastLoginAt ? fmtLong(a.lastLoginAt.slice(0, 10)) : 'Never'}</span> },
+                {
+                  id: 'actions',
+                  header: <span className="visually-hidden">Actions</span>,
+                  always: true,
+                  noCsv: true,
+                  cell: (a) =>
+                    a.id === actor.id ? (
+                      <span className="muted small">You</span>
+                    ) : (
+                      canManage(actor, a) && (
+                        <span className="row-actions">
+                          <button className="btn" title="Issue a new temporary password" onClick={() => act(async () => setReveal({ email: a.email, password: await resetPassword(a.id) }))}>
+                            <KeyRound size={14} /> Reset
+                          </button>
+                          <button className="btn" onClick={() => act(() => setActive(a.id, !a.active))}>
+                            <Power size={14} /> {a.active ? 'Disable' : 'Enable'}
+                          </button>
+                        </span>
+                      )
+                    ),
+                },
+              ]}
+            />
           </Card>
 
           <div className="stack">

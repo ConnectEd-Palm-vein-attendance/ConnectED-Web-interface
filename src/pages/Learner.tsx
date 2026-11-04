@@ -5,6 +5,7 @@ import type { FollowUp } from '../data/rules'
 import type { AttendanceStatus, CaptureMethod } from '../data/types'
 import { useSession } from '../state/session'
 import { Card, Loaded, PageHead, StatusCell, StatusLegend, Swatch, Tile, useApi } from '../components/ui'
+import { DataTable } from '../components/DataTable'
 import { fmtDay, fmtShort, METHOD_LABEL, pct, pp, REASON_LABEL, weekdayOf } from '../lib/format'
 
 const METHOD_COLOR: Record<CaptureMethod, string> = {
@@ -110,18 +111,18 @@ export default function Learner() {
                   {absences.length === 0 ? (
                     <p className="muted">No absences this term.</p>
                   ) : (
-                    <div className="table-wrap" style={{ maxHeight: 260, overflowY: 'auto' }}>
-                      <table>
-                        <tbody>
-                          {absences.map((a) => (
-                            <tr key={a.date}>
-                              <td>{fmtDay(a.date)}</td>
-                              <td className="ink-2">{a.reason_code ? REASON_LABEL[a.reason_code] : '–'}</td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
+                    <DataTable
+                      label="Absences this term"
+                      rows={absences}
+                      rowKey={(a) => a.date}
+                      searchPlaceholder="Search dates or reasons"
+                      pageSize={10}
+                      defaultSort={{ id: 'date', dir: 'desc' }}
+                      columns={[
+                        { id: 'date', header: 'Date', value: (a) => a.date, cell: (a) => fmtDay(a.date) },
+                        { id: 'reason', header: 'Reason', value: (a) => (a.reason_code ? REASON_LABEL[a.reason_code] : 'Not given'), filter: 'select' },
+                      ]}
+                    />
                   )}
                 </Card>
 

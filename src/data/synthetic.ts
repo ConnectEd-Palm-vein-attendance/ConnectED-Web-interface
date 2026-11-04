@@ -102,6 +102,8 @@ interface Profile {
   admissionStart: number
   /** one phone whose palm scanner degrades mid-term (fallback rate jumps) */
   fault: { device: string; from: string } | null
+  /** exact enrolment, split across the classes (map network schools); overrides learnersPerClass */
+  total?: number
 }
 const PROFILES: Record<string, Profile> = {
   'SCH-0001': { seed: 20261030, learnersPerClass: [38, 46], absence: 1, admissionStart: 2140, fault: { device: 'DEV-G3', from: '2026-09-14' } },
@@ -158,8 +160,8 @@ interface Sim {
 function makeStudents(profile: Profile): Sim[] {
   const sims: Sim[] = []
   let adm = profile.admissionStart
-  for (const c of CLASSES) {
-    const n = int(profile.learnersPerClass[0], profile.learnersPerClass[1])
+  for (const [ci, c] of CLASSES.entries()) {
+    const n = profile.total != null ? Math.floor(profile.total / CLASSES.length) + (ci < profile.total % CLASSES.length ? 1 : 0) : int(profile.learnersPerClass[0], profile.learnersPerClass[1])
     for (let i = 0; i < n; i++) {
       const sex = chance(0.5) ? 'F' : 'M'
       const consentRoll = rand()
@@ -229,8 +231,50 @@ function reasonFor(date: string): ReasonCode {
   return wet ? 'WEATHER' : 'FAMILY'
 }
 
+/** Profiles for schools on the national map, derived from their summary figures. */
+const DERIVED = new Map<string, Profile>()
+
+function seedOf(str: string) {
+  let h = 2166136261
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i)
+    h = Math.imul(h, 16777619)
+  }
+  return h >>> 0
+}
+
+/**
+ * A full register for a school that exists on the map only as summary figures. Enrolment
+ * matches exactly; the absence level is tuned so term attendance lands on the map's figure
+ * (within a fraction of a point), then the rest follows the same patterns as any school.
+ */
+export function generateNetworkDataset(school: School, spec: { learners: number; attendance: number; termId: string }): Dataset {
+  const seed = seedOf(school.school_id)
+  const profile: Profile = {
+    seed,
+    learnersPerClass: [0, 0],
+    total: spec.learners,
+    absence: Math.min(4, Math.max(0.25, (100 - spec.attendance) / 4.4)),
+    admissionStart: 1000 + (seed % 8000),
+    fault: null,
+  }
+  DERIVED.set(school.school_id, profile)
+  const termRate = (ds: Dataset) => {
+    const t = ds.terms.find((x) => x.term_id === spec.termId) ?? ds.terms[ds.terms.length - 1]
+    const recs = ds.records.filter((r) => r.date >= t.start && r.date <= t.end)
+    return (recs.filter((r) => r.status !== 'ABSENT').length / recs.length) * 100
+  }
+  let ds = generateDataset(school)
+  const got = termRate(ds)
+  if (Math.abs(got - spec.attendance) > 0.25) {
+    profile.absence = Math.min(4, Math.max(0.25, (profile.absence * (100 - spec.attendance)) / Math.max(0.3, 100 - got)))
+    ds = generateDataset(school)
+  }
+  return ds
+}
+
 export function generateDataset(school: School): Dataset {
-  const profile = PROFILES[school.school_id]
+  const profile = PROFILES[school.school_id] ?? DERIVED.get(school.school_id)
   if (!profile) throw new Error(`Unknown school ${school.school_id}`)
   rand = mulberry32(profile.seed)
   const teachers = teachersFor(school.school_id)

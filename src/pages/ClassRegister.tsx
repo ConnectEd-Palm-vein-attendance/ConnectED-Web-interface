@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { getClassRegister } from '../data/api'
 import { useSession } from '../state/session'
+import { DataTable } from '../components/DataTable'
 import { axisProps, Card, ChartCard, Loaded, PageHead, StatusCell, StatusLegend, Swatch, Tip, useApi } from '../components/ui'
 import { fmtShort, pct, pctTicks, weekdayOf as weekday } from '../lib/format'
 
@@ -16,13 +17,11 @@ export default function ClassRegister() {
   const { classId = '' } = useParams()
   const { session } = useSession()
   const [weeks, setWeeks] = useState(4)
-  const [sort, setSort] = useState<'name' | 'rate'>('name')
   const q = useApi(['register', session, classId, weeks], () => getClassRegister(session, classId, weeks))
 
   return (
     <Loaded q={q}>
       {(r) => {
-        const rows = [...r.rows].sort((a, b) => (sort === 'rate' ? a.termRate - b.termRate : 0))
         const yAxis = pctTicks(Math.min(...r.weekly.flatMap((w) => [w.classRate, w.schoolRate])) - 1)
         return (
           <>
@@ -40,55 +39,59 @@ export default function ClassRegister() {
                       </button>
                     ))}
                   </div>
-                  <div className="seg" role="group" aria-label="Sort">
-                    <button aria-pressed={sort === 'name'} onClick={() => setSort('name')}>
-                      A–Z
-                    </button>
-                    <button aria-pressed={sort === 'rate'} onClick={() => setSort('rate')}>
-                      Lowest first
-                    </button>
-                  </div>
                 </div>
               }
             >
-              <div className="table-wrap">
-                <table className="register">
-                  <thead>
-                    <tr>
-                      <th className="name">Learner</th>
-                      {r.days.map((d) => (
-                        <th key={d} className={`day ${weekday(d) === 1 ? 'monday' : ''}`} title={d}>
-                          {['', 'M', 'T', 'W', 'T', 'F'][weekday(d)]}
-                          <br />
-                          {d.slice(8)}
-                        </th>
-                      ))}
-                      <th className="r">Term</th>
-                      <th className="r">Abs</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {rows.map((row) => (
-                      <tr key={row.student.student_id}>
-                        <td className="name">
-                          <Link className="learner-name" to={`/learners/${row.student.student_id}`}>
-                            {row.student.last_name}, {row.student.first_name}
-                          </Link>
-                        </td>
-                        {r.days.map((d) => (
-                          <td key={d} className={`c ${weekday(d) === 1 ? 'monday' : ''}`}>
-                            <StatusCell status={row.cells[d] ?? null} date={d} />
-                          </td>
-                        ))}
-                        <td className="r" style={{ color: row.termRate < 90 ? 'var(--absent-bd)' : undefined, fontWeight: row.termRate < 90 ? 700 : undefined }}>
-                          {pct(row.termRate, 0)}
-                        </td>
-                        <td className="r">{row.absences}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <DataTable
+                label={`${r.cls.name} register`}
+                rows={r.rows}
+                rowKey={(row) => row.student.student_id}
+                searchPlaceholder="Search learners"
+                tableClassName="register"
+                pageSize={25}
+                defaultSort={{ id: 'name', dir: 'asc' }}
+                columns={[
+                  {
+                    id: 'name',
+                    header: 'Learner',
+                    headClassName: 'name',
+                    className: 'name',
+                    value: (row) => `${row.student.last_name}, ${row.student.first_name}`,
+                    cell: (row) => (
+                      <Link className="learner-name" to={`/learners/${row.student.student_id}`}>
+                        {row.student.last_name}, {row.student.first_name}
+                      </Link>
+                    ),
+                  },
+                  ...r.days.map((d) => ({
+                    id: d,
+                    name: d,
+                    always: true,
+                    headTitle: d,
+                    headClassName: `day ${weekday(d) === 1 ? 'monday' : ''}`,
+                    className: `c ${weekday(d) === 1 ? 'monday' : ''}`,
+                    header: (
+                      <>
+                        {['', 'M', 'T', 'W', 'T', 'F'][weekday(d)]}
+                        <br />
+                        {d.slice(8)}
+                      </>
+                    ),
+                    value: (row: (typeof r.rows)[number]) => row.cells[d] ?? '',
+                    cell: (row: (typeof r.rows)[number]) => <StatusCell status={row.cells[d] ?? null} date={d} />,
+                  })),
+                  {
+                    id: 'term',
+                    header: 'Term',
+                    align: 'right' as const,
+                    filter: 'range' as const,
+                    value: (row) => Math.round(row.termRate),
+                    cell: (row) => <span style={{ color: row.termRate < 90 ? 'var(--absent-bd)' : undefined, fontWeight: row.termRate < 90 ? 700 : undefined }}>{pct(row.termRate, 0)}</span>,
+                  },
+                  { id: 'abs', header: 'Abs', name: 'Absences', align: 'right' as const, filter: 'range' as const, value: (row) => row.absences },
+                  { id: 'late', header: 'Late', align: 'right' as const, hidden: true, value: (row) => row.lates },
+                ]}
+              />
               <div style={{ marginTop: 12 }}>
                 <StatusLegend />
               </div>

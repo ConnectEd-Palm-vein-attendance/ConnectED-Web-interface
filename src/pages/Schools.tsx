@@ -3,6 +3,7 @@ import { ChevronRight } from 'lucide-react'
 import { listSchools } from '../data/api'
 import { useSession } from '../state/session'
 import { Card, Loaded, PageHead, Tile, useApi } from '../components/ui'
+import { DataTable } from '../components/DataTable'
 import { pct, pp } from '../lib/format'
 
 /** System administrators only: every school on the platform side by side. */
@@ -10,6 +11,10 @@ export default function Schools() {
   const { session, rules, setSchool } = useSession()
   const navigate = useNavigate()
   const q = useApi(['schools', session.role, session.termId, rules], () => listSchools(session, rules))
+  const open = (id: string) => {
+    setSchool(id)
+    navigate('/overview')
+  }
 
   return (
     <>
@@ -29,55 +34,56 @@ export default function Schools() {
                 <Tile label="Flagged learners" value={flagged} sub={`${high} high priority`} alert={high > 0} />
               </div>
               <Card>
-                <div className="table-wrap">
-                  <table>
-                    <thead>
-                      <tr>
-                        <th>School</th>
-                        <th className="r">Learners</th>
-                        <th className="r">Attendance</th>
-                        <th className="r">Change</th>
-                        <th className="r">Flagged</th>
-                        <th className="r">Chronically absent</th>
-                        <th className="r">Palm enrolled</th>
-                        <th />
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {r.rows.map((x) => {
-                        const open = () => {
-                          setSchool(x.school.school_id)
-                          navigate('/overview')
-                        }
-                        return (
-                          <tr key={x.school.school_id}>
-                            <td>
-                              <button className="link-btn" onClick={open}>
-                                {x.school.name}
-                              </button>
-                              <div className="muted small">
-                                {x.school.county} · {x.school.school_id}
-                              </div>
-                            </td>
-                            <td className="r">{x.learners}</td>
-                            <td className="r">{pct(x.termRate)}</td>
-                            <td className="r muted">{x.prevRate == null ? '–' : pp(x.termRate - x.prevRate)}</td>
-                            <td className="r">
-                              {x.flagged > 0 ? <span className={`badge ${x.highFlags > 0 ? 'high' : 'watch'}`}>{x.flagged}</span> : '0'}
-                            </td>
-                            <td className="r">{x.chronic}</td>
-                            <td className="r">{pct(x.palmShare, 0)}</td>
-                            <td className="r">
-                              <button className="btn icon" onClick={open} aria-label={`Open ${x.school.name}`}>
-                                <ChevronRight size={18} />
-                              </button>
-                            </td>
-                          </tr>
-                        )
-                      })}
-                    </tbody>
-                  </table>
-                </div>
+                <DataTable
+                  label="Schools"
+                  rows={r.rows}
+                  rowKey={(x) => x.school.school_id}
+                  searchPlaceholder="Search schools or counties"
+                  defaultSort={{ id: 'school', dir: 'asc' }}
+                  columns={[
+                    {
+                      id: 'school',
+                      header: 'School',
+                      value: (x) => x.school.name,
+                      cell: (x) => (
+                        <>
+                          <button className="link-btn" onClick={() => open(x.school.school_id)}>
+                            {x.school.name}
+                          </button>
+                          <div className="muted small">
+                            {x.school.county} · {x.school.school_id}
+                          </div>
+                        </>
+                      ),
+                    },
+                    { id: 'county', header: 'County', value: (x) => x.school.county, filter: 'select', hidden: true },
+                    { id: 'learners', header: 'Learners', align: 'right', value: (x) => x.learners, filter: 'range' },
+                    { id: 'rate', header: 'Attendance', align: 'right', value: (x) => x.termRate, cell: (x) => pct(x.termRate), filter: 'range' },
+                    { id: 'change', header: 'Change', align: 'right', value: (x) => (x.prevRate == null ? null : x.termRate - x.prevRate), cell: (x) => <span className="muted">{x.prevRate == null ? '–' : pp(x.termRate - x.prevRate)}</span> },
+                    {
+                      id: 'flagged',
+                      header: 'Flagged',
+                      align: 'right',
+                      value: (x) => x.flagged,
+                      filter: 'range',
+                      cell: (x) => (x.flagged > 0 ? <span className={`badge ${x.highFlags > 0 ? 'high' : 'watch'}`}>{x.flagged}</span> : '0'),
+                    },
+                    { id: 'chronic', header: 'Chronically absent', align: 'right', value: (x) => x.chronic, filter: 'range' },
+                    { id: 'palm', header: 'Palm enrolled', align: 'right', value: (x) => x.palmShare, cell: (x) => pct(x.palmShare, 0) },
+                    {
+                      id: 'open',
+                      header: <span className="visually-hidden">Open</span>,
+                      always: true,
+                      noCsv: true,
+                      align: 'right',
+                      cell: (x) => (
+                        <button className="btn icon" onClick={() => open(x.school.school_id)} aria-label={`Open ${x.school.name}`}>
+                          <ChevronRight size={18} />
+                        </button>
+                      ),
+                    },
+                  ]}
+                />
               </Card>
             </div>
           )

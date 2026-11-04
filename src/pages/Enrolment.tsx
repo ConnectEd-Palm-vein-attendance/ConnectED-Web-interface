@@ -3,6 +3,7 @@ import { getEnrolment } from '../data/api'
 import { can } from '../data/roles'
 import { useSession } from '../state/session'
 import { Card, Denied, Loaded, PageHead, Swatch, Tile, useApi } from '../components/ui'
+import { DataTable } from '../components/DataTable'
 import { pct } from '../lib/format'
 
 const SEGMENTS = [
@@ -59,53 +60,42 @@ export default function Enrolment() {
                     </div>
                   ))}
                 </div>
-                <div className="table-wrap" style={{ marginTop: 16 }}>
-                  <table>
-                    <thead>
-                      <tr>
-                        <th>Class</th>
-                        {SEGMENTS.map((s) => (
-                          <th key={s.key} className="r">
-                            {s.label}
-                          </th>
-                        ))}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {e.byClass.map((c) => (
-                        <tr key={c.class_id}>
-                          <td style={{ whiteSpace: 'nowrap' }}>{c.name}</td>
-                          {SEGMENTS.map((s) => (
-                            <td key={s.key} className="r">
-                              {c[s.key]}
-                            </td>
-                          ))}
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                <div style={{ marginTop: 16 }}>
+                  <DataTable
+                    label="Enrolment by class"
+                    rows={e.byClass}
+                    rowKey={(c) => c.class_id}
+                    searchPlaceholder="Search classes"
+                    columns={[
+                      { id: 'class', header: 'Class', value: (c) => c.name, nowrap: true },
+                      ...SEGMENTS.map((sg) => ({ id: sg.key, header: sg.label, align: 'right' as const, value: (c: (typeof e.byClass)[number]) => c[sg.key] })),
+                    ]}
+                  />
                 </div>
               </Card>
 
               <Card title="Needs action" sub={`${e.action.length} learners`}>
-                <div className="table-wrap" style={{ maxHeight: 520, overflowY: 'auto' }}>
-                  <table>
-                    <tbody>
-                      {e.action.map((a) => (
-                        <tr key={a.student.student_id}>
-                          <td>
-                            <Link className="learner-name" to={`/learners/${a.student.student_id}`}>
-                              {a.student.first_name} {a.student.last_name}
-                            </Link>
-                            <div className="muted small">
-                              {a.className} · {a.need}
-                            </div>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                <DataTable
+                  label="Learners needing action"
+                  rows={e.action}
+                  rowKey={(a) => a.student.student_id}
+                  searchPlaceholder="Search learners"
+                  pageSize={10}
+                  columns={[
+                    {
+                      id: 'learner',
+                      header: 'Learner',
+                      value: (a) => `${a.student.first_name} ${a.student.last_name}`,
+                      cell: (a) => (
+                        <Link className="learner-name" to={`/learners/${a.student.student_id}`}>
+                          {a.student.first_name} {a.student.last_name}
+                        </Link>
+                      ),
+                    },
+                    { id: 'class', header: 'Class', value: (a) => a.className, filter: 'select' },
+                    { id: 'need', header: 'Needs', value: (a) => a.need, filter: 'select' },
+                  ]}
+                />
               </Card>
             </div>
             <div className="note" style={{ marginTop: 16 }}>

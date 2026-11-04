@@ -21,8 +21,12 @@ export interface MapPin {
   ll?: [number, number]
   /** ...or at a repeatable spot inside one of the shapes */
   inside?: string
-  /** an onboarded school: darker, always labelled */
+  /** an onboarded school: darker, labelled first */
   onboarded?: boolean
+  /** 'area' pins open a place (a county); 'school' pins open a school */
+  kind?: 'area' | 'school'
+  /** who wins a label when labels would collide; higher first */
+  priority?: number
 }
 
 interface Props {
@@ -41,6 +45,12 @@ interface Props {
   activePin?: string | null
   onPin?: (id: string) => void
   dark: boolean
+  /** px square kept free of labels in the top-right corner (for the globe) */
+  reserve?: number
+  /** changes whenever the view changes; drives the zoom */
+  viewKey?: string
+  /** how deep the view is (country 0 … ward 3): deeper zooms in, shallower zooms out */
+  depth?: number
 }
 
 function hash(str: string) {
@@ -73,10 +83,37 @@ function resolve(color: string, cs: CSSStyleDeclaration) {
   return color.startsWith('var(') ? cs.getPropertyValue(color.slice(4, -1).trim()).trim() || '#888' : color
 }
 
-export function DotMap({ shapes, focusIds, fill, quiet, activeId, label, tip, onPick, pins, activePin, onPin, dark }: Props) {
+export function DotMap({ shapes, focusIds, fill, quiet, activeId, label, tip, onPick, pins, activePin, onPin, dark, reserve = 0, viewKey, depth = 0 }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const box = useRef<HTMLDivElement>(null)
   const [hover, setHover] = useState<{ id: string; x: number; y: number } | null>(null)
+  const [width, setWidth] = useState(0)
+  // zoom from the spot that was just clicked: in when going deeper, out when going back up
+  const origin = useRef({ x: 50, y: 50 })
+  const lastDepth = useRef(depth)
+  const [motion, setMotion] = useState<{ dir: 'in' | 'out'; x: number; y: number; k: string } | null>(null)
+  useEffect(() => {
+    if (viewKey === undefined) return
+    const dir = depth >= lastDepth.current ? 'in' : 'out'
+    lastDepth.current = depth
+    setMotion({ dir, ...origin.current, k: viewKey })
+  }, [viewKey, depth])
+  const remember = (el: Element) => {
+    const wrap = box.current
+    if (!wrap) return
+    const a = el.getBoundingClientRect()
+    const b = wrap.getBoundingClientRect()
+    origin.current = { x: ((a.left + a.width / 2 - b.left) / b.width) * 100, y: ((a.top + a.height / 2 - b.top) / b.height) * 100 }
+  }
+
+  useEffect(() => {
+    const wrap = box.current
+    if (!wrap) return
+    setWidth(wrap.clientWidth)
+    const ro = new ResizeObserver(() => setWidth(wrap.clientWidth))
+    ro.observe(wrap)
+    return () => ro.disconnect()
+  }, [])
 
   // geometry: projection, SVG paths, and the stipple grid, rebuilt only when the shapes change
   const geo = useMemo(() => {
@@ -132,7 +169,7 @@ export function DotMap({ shapes, focusIds, fill, quiet, activeId, label, tip, on
       ctx.fill()
     }
     ctx.globalAlpha = 1
-  }, [geo, fill, quiet, hover?.id, activeId, dark])
+  }, [geo, fill, quiet, hover?.id, activeId, dark, width, motion?.k])
 
   const placed = useMemo(() => {
     return (pins ?? []).flatMap((p) => {
@@ -146,29 +183,52 @@ export function DotMap({ shapes, focusIds, fill, quiet, activeId, label, tip, on
     })
   }, [pins, shapes, geo])
 
-  // keep always-on labels from overlapping: try above, then below, else show only on hover
+  // Labels go where they fit: above, below, beside, or (when the place is too crowded) only on hover.
+  // Pins are placed highest priority first, and a label never covers another pin or label.
   const labelled = useMemo(() => {
-    const out: ((typeof placed)[number] & { side: 'up' | 'down' | 'none' })[] = []
-    for (const p of placed) {
-      let side: 'up' | 'down' | 'none' = 'up'
-      if (p.onboarded) {
-        const clash = (sd: 'up' | 'down') => out.some((o) => o.onboarded && o.side === sd && Math.abs(o.x - p.x) < 130 && Math.abs(o.y - p.y) < 38)
-        if (clash('up')) side = clash('down') ? 'none' : 'down'
+    const k = (width || W) / W // screen px per map unit
+    type Rect = { x0: number; y0: number; x1: number; y1: number }
+    const hit = (a: Rect, b: Rect) => a.x0 < b.x1 && a.x1 > b.x0 && a.y0 < b.y1 && a.y1 > b.y0
+    const dots: Rect[] = placed.map((p) => ({ x0: p.x - 8 / k, y0: p.y - 8 / k, x1: p.x + 8 / k, y1: p.y + 8 / k }))
+    const taken: Rect[] = reserve ? [{ x0: W - reserve / k, y0: 0, x1: W, y1: reserve / k }] : []
+    const sides = new Map<string, 'up' | 'down' | 'left' | 'right' | 'none'>()
+    const order = placed.map((p, i) => ({ p, i })).sort((a, b) => Number(!!b.p.onboarded) - Number(!!a.p.onboarded) || (b.p.priority ?? 0) - (a.p.priority ?? 0))
+    for (const { p, i } of order) {
+      const small = p.kind === 'school'
+      const w = (p.name.length * (small ? 5.9 : 6.5) + 14) / k
+      const h = 19 / k
+      const g = 14 / k
+      const cand: Record<string, Rect> = {
+        up: { x0: p.x - w / 2, x1: p.x + w / 2, y0: p.y - g - h, y1: p.y - g },
+        down: { x0: p.x - w / 2, x1: p.x + w / 2, y0: p.y + g, y1: p.y + g + h },
+        right: { x0: p.x + g, x1: p.x + g + w, y0: p.y - h / 2, y1: p.y + h / 2 },
+        left: { x0: p.x - g - w, x1: p.x - g, y0: p.y - h / 2, y1: p.y + h / 2 },
       }
-      out.push({ ...p, side })
+      let side: 'up' | 'down' | 'left' | 'right' | 'none' = 'none'
+      for (const sd of ['up', 'down', 'right', 'left'] as const) {
+        const r = cand[sd]
+        if (r.x0 < 0 || r.x1 > W || r.y0 < 0 || r.y1 > H) continue
+        if (taken.some((t) => hit(t, r)) || dots.some((d, j) => j !== i && hit(d, r))) continue
+        side = sd
+        taken.push(r)
+        break
+      }
+      sides.set(p.id, side)
     }
-    return out
-  }, [placed])
+    return placed.map((p) => ({ ...p, side: sides.get(p.id) ?? 'none' }))
+  }, [placed, width, reserve])
 
   const key = (id: string) => (e: KeyboardEvent) => {
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault()
+      remember(e.currentTarget)
       onPick(id)
     }
   }
 
   return (
     <div className="dotmap" ref={box} onMouseLeave={() => setHover(null)} style={{ aspectRatio: `${W} / ${H}` }}>
+      <div key={motion?.k ?? 'still'} className={`dotmap-layer ${motion ? `zoom-${motion.dir}` : ''}`} style={motion ? ({ '--ox': `${motion.x}%`, '--oy': `${motion.y}%` } as CSSProperties) : undefined}>
       <canvas ref={canvas} aria-hidden />
       <svg viewBox={`0 0 ${W} ${H}`} role="group" aria-label="Map of areas. Each area can be opened to see its figures.">
         {geo.paths.map((p) => (
@@ -179,7 +239,7 @@ export function DotMap({ shapes, focusIds, fill, quiet, activeId, label, tip, on
             role="button"
             tabIndex={0}
             aria-label={label(p.id)}
-            onClick={() => onPick(p.id)}
+            onClick={(e) => (remember(e.currentTarget), onPick(p.id))}
             onKeyDown={key(p.id)}
             onMouseMove={(e) => {
               const r = e.currentTarget.ownerSVGElement!.getBoundingClientRect()
@@ -191,9 +251,9 @@ export function DotMap({ shapes, focusIds, fill, quiet, activeId, label, tip, on
       {labelled.map((p) => (
         <button
           key={p.id}
-          className={`pin ${p.onboarded ? 'onboarded' : ''} ${p.side} ${activePin === p.id ? 'active' : ''}`}
+          className={`pin ${p.kind ?? 'school'} ${p.onboarded ? 'onboarded' : ''} ${p.side} ${activePin === p.id ? 'active' : ''}`}
           style={{ left: `${(p.x / W) * 100}%`, top: `${(p.y / H) * 100}%` } as CSSProperties}
-          onClick={() => onPin?.(p.id)}
+          onClick={(e) => (remember(e.currentTarget), onPin?.(p.id))}
           aria-label={`${p.name}${p.sub ? `: ${p.sub}` : ''}`}
         >
           <span className="pin-tag">
@@ -202,6 +262,7 @@ export function DotMap({ shapes, focusIds, fill, quiet, activeId, label, tip, on
           </span>
         </button>
       ))}
+      </div>
       {hover && (
         <div className="kmap-tip" style={{ left: hover.x + 14, top: hover.y + 14 }}>
           {tip(hover.id)}
