@@ -1,7 +1,7 @@
 /*
  * ConnectEd web API: sign-in, sessions and account management, backed by Postgres.
  * Role rules come from src/data/roles.ts, the same table the UI uses, and are enforced
- * here regardless of what the browser shows. Attendance data is not served from here.
+ * here regardless of what the browser shows. Attendance analytics come from server/analytics/.
  */
 import crypto from 'node:crypto'
 import { existsSync } from 'node:fs'
@@ -10,7 +10,12 @@ import { fileURLToPath } from 'node:url'
 import express from 'express'
 import { CREATABLE_ROLES } from '../src/data/roles.ts'
 import { passwordProblem } from '../src/auth/policy.ts'
-import { hashPassword, pool, sha256, tempPassword, verifyPassword } from './lib.mjs'
+import { hashPassword, pool, db, sha256, tempPassword, verifyPassword } from './lib.mjs'
+import { hubFromEnv } from './hub.mjs'
+import { startSyncLoop } from './mirror.mjs'
+import { registerLearnerRoutes } from './learners.mjs'
+import { registerAnalyticsRoutes } from './analytics/routes.mjs'
+import { startAnalyticsLoop } from './analytics/engine.mjs'
 
 const PROD = process.env.NODE_ENV === 'production'
 const COOKIE = 'ce_session'
@@ -197,6 +202,15 @@ app.get('/api/accounts/events', requireUser(), needManager, async (_req, res) =>
   res.json({ events: rows })
 })
 
+// the classes a teacher can be assigned to, for schools that have synced theirs
+app.get('/api/accounts/classes', requireUser(), needManager, async (req, res) => {
+  const { rows } = await pool.query(
+    `SELECT class_id AS "classId", school_id AS "schoolId", name FROM hub_classes WHERE ($1::text IS NULL OR school_id = $1) ORDER BY school_id, form NULLS LAST, name`,
+    [req.user.role === 'SYSTEM_ADMIN' ? null : req.user.schoolId],
+  )
+  res.json({ classes: rows })
+})
+
 app.post('/api/accounts', requireUser(), needManager, async (req, res) => {
   const actor = req.user
   const name = String(req.body?.name ?? '').trim()
@@ -213,6 +227,11 @@ app.post('/api/accounts', requireUser(), needManager, async (req, res) => {
     schoolId = actor.role === 'SYSTEM_ADMIN' ? String(req.body?.schoolId ?? 'SCH-0001') : actor.schoolId
     const s = await pool.query('SELECT 1 FROM schools WHERE school_id = $1', [schoolId])
     if (!s.rowCount) throw bad('Unknown school.')
+  }
+  if (role === 'CLASS_TEACHER') {
+    const own = await pool.query('SELECT class_id FROM hub_classes WHERE school_id = $1', [schoolId])
+    // a school that hasn't synced yet has no class list: its demo classes are accepted
+    if (own.rows.length && !own.rows.some((c) => c.class_id === classId)) throw bad("That class isn't in this school.")
   }
   const password = tempPassword()
   try {
@@ -252,6 +271,13 @@ app.post('/api/accounts/:id/reset-password', requireUser(), needManager, async (
   res.json({ password })
 })
 
+// ---------------------------------------------------------------- learners + sync with the hub
+const hub = hubFromEnv()
+registerLearnerRoutes(app, { db, getHub: () => hub, requireUser, HttpError })
+
+// ---------------------------------------------------------------- analytics: insights, drill-down, calendar
+registerAnalyticsRoutes(app, { db, requireUser, HttpError })
+
 // ---------------------------------------------------------------- static (production) + errors
 const dist = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../dist')
 if (PROD && existsSync(dist)) {
@@ -260,7 +286,7 @@ if (PROD && existsSync(dist)) {
 }
 app.use('/api', (_req, _res, next) => next(new HttpError(404, 'Not found.')))
 app.use((err, _req, res, _next) => {
-  if (err instanceof HttpError) return res.status(err.status).json({ error: err.message })
+  if (err instanceof HttpError) return res.status(err.status).json({ error: err.message, ...(err.learner ? { learner: err.learner } : {}) })
   if (err?.type === 'entity.parse.failed') return res.status(400).json({ error: 'Send valid JSON.' })
   console.error(err)
   res.status(500).json({ error: 'Something went wrong on the server.' })
@@ -268,4 +294,12 @@ app.use((err, _req, res, _next) => {
 
 const DUMMY_HASH = await hashPassword('timing-equaliser')
 const port = Number(process.env.PORT ?? 8787)
-app.listen(port, () => console.log(`ConnectEd API on http://localhost:${port}`))
+app.listen(port, () => {
+  console.log(`ConnectEd API on http://localhost:${port}`)
+  if (hub) {
+    startSyncLoop(db, hub, { intervalMs: Number(process.env.HUB_SYNC_SECONDS ?? 60) * 1000 })
+    console.log('Pulling from the sync hub every', process.env.HUB_SYNC_SECONDS ?? 60, 'seconds.')
+  } else console.warn('HUB_URL / HUB_SERVICE_KEY not set: learner sync is off.')
+  // runs schools whose attendance changed, and refreshes every school at least every 30 minutes
+  startAnalyticsLoop(db)
+})

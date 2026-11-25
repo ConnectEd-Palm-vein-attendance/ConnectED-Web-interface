@@ -10,6 +10,8 @@ import Classes from './pages/Classes'
 import ClassRegister from './pages/ClassRegister'
 import Learner from './pages/Learner'
 import Rules from './pages/Rules'
+import Calendar from './pages/Calendar'
+import Insights from './pages/Insights'
 import Reports from './pages/Reports'
 import CaptureSync from './pages/CaptureSync'
 import Identification from './pages/Identification'
@@ -66,11 +68,13 @@ export default function App() {
               <Route path="schools" element={<Schools />} />
               <Route path="map" element={<MapExplorer />} />
               <Route path="early-warning" element={<EarlyWarning />} />
+              <Route path="insights" element={<Insights />} />
               <Route path="overview" element={<Overview />} />
               <Route path="classes" element={<Classes />} />
               <Route path="classes/:classId" element={<ClassRegister />} />
               <Route path="learners/:studentId" element={<Learner />} />
               <Route path="rules" element={<Rules />} />
+              <Route path="calendar" element={<Calendar />} />
               <Route path="reports" element={<Reports />} />
               <Route path="capture" element={<CaptureSync />} />
               <Route path="identification" element={<Identification />} />

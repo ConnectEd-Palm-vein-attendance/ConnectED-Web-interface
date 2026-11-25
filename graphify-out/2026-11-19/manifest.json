@@ -1,0 +1,644 @@
+{
+  "eslint.config.js": {
+    "mtime": 1793701848.3949811,
+    "seen": 1793704722.0200365,
+    "ast_hash": "a859553e5d59b7217275e3e99daef762",
+    "semantic_hash": "a859553e5d59b7217275e3e99daef762"
+  },
+  "package.json": {
+    "mtime": 1793793971.4545872,
+    "seen": 1795035921.2134285,
+    "ast_hash": "be1e14cf5380ab5ed2fe56b2ab79222f",
+    "semantic_hash": ""
+  },
+  "src/App.tsx": {
+    "mtime": 1793792428.7929032,
+    "seen": 1795035921.2134452,
+    "ast_hash": "f2eb09b4a936d43ea869d8140df2a041",
+    "semantic_hash": ""
+  },
+  "src/components/Layout.tsx": {
+    "mtime": 1793792428.8971467,
+    "seen": 1795035921.21352,
+    "ast_hash": "e2fdb9f22f0241fe85cf11106ef450db",
+    "semantic_hash": ""
+  },
+  "src/components/ui.tsx": {
+    "mtime": 1793792428.902143,
+    "seen": 1795035921.2135246,
+    "ast_hash": "205cb6ec2061d47b743c74ac7c7a334b",
+    "semantic_hash": ""
+  },
+  "src/data/api.ts": {
+    "mtime": 1793792428.9046998,
+    "seen": 1795035921.2135262,
+    "ast_hash": "4f8c32eaf679ddac9197b7db8e97d472",
+    "semantic_hash": ""
+  },
+  "src/data/rules.ts": {
+    "mtime": 1793792428.9111993,
+    "seen": 1795035921.2135317,
+    "ast_hash": "c75f1609d3375fe452d4d98db998f435",
+    "semantic_hash": ""
+  },
+  "src/data/synthetic.ts": {
+    "mtime": 1793792428.9148357,
+    "seen": 1795035921.213534,
+    "ast_hash": "6ee149b074837f2d35d26b5091c99dfe",
+    "semantic_hash": ""
+  },
+  "src/data/types.ts": {
+    "mtime": 1793792428.9168296,
+    "seen": 1795035921.2135358,
+    "ast_hash": "ec1e30b2c3d853848b352e5cf219021f",
+    "semantic_hash": ""
+  },
+  "src/lib/format.ts": {
+    "mtime": 1793792428.9213371,
+    "seen": 1795035921.2135375,
+    "ast_hash": "9854d498408edb2af4ba908ad41980d0",
+    "semantic_hash": ""
+  },
+  "src/main.tsx": {
+    "mtime": 1793792428.9233313,
+    "seen": 1795035921.2135427,
+    "ast_hash": "2044ddf58cd7dd90410f8cfbec8b580c",
+    "semantic_hash": "2044ddf58cd7dd90410f8cfbec8b580c"
+  },
+  "src/pages/Audit.tsx": {
+    "mtime": 1793792428.9265504,
+    "seen": 1795035921.2135541,
+    "ast_hash": "fca8301f03410f4444f702b035eb71f2",
+    "semantic_hash": ""
+  },
+  "src/pages/CaptureSync.tsx": {
+    "mtime": 1793792428.9280572,
+    "seen": 1795035921.2135594,
+    "ast_hash": "8f2cb2fd2fe0146e4085696df71619df",
+    "semantic_hash": ""
+  },
+  "src/pages/ClassRegister.tsx": {
+    "mtime": 1793792428.9312363,
+    "seen": 1795035921.2135682,
+    "ast_hash": "f2e6761dc53fbeec77988f1c8cf2dc91",
+    "semantic_hash": ""
+  },
+  "src/pages/Classes.tsx": {
+    "mtime": 1793792428.932234,
+    "seen": 1795035921.2135732,
+    "ast_hash": "38ed1879f2714fe2abbf1b87cadff45e",
+    "semantic_hash": ""
+  },
+  "src/pages/EarlyWarning.tsx": {
+    "mtime": 1793792428.9342275,
+    "seen": 1795035921.213578,
+    "ast_hash": "4097a6c52b0dc57db26a9053887545f1",
+    "semantic_hash": ""
+  },
+  "src/pages/Enrolment.tsx": {
+    "mtime": 1793792428.9355252,
+    "seen": 1795035921.2135844,
+    "ast_hash": "e91b46f5fdb09e3f3fd3dbcb0ccf4121",
+    "semantic_hash": ""
+  },
+  "src/pages/Identification.tsx": {
+    "mtime": 1793792428.9365196,
+    "seen": 1795035921.21359,
+    "ast_hash": "ac4fafdf8a9cb54e1fead2071b513d01",
+    "semantic_hash": ""
+  },
+  "src/pages/Learner.tsx": {
+    "mtime": 1793792428.9387577,
+    "seen": 1795035921.2135923,
+    "ast_hash": "d40ca638b2e27c15c5227561bd5c1f7a",
+    "semantic_hash": ""
+  },
+  "src/pages/Overview.tsx": {
+    "mtime": 1793792428.9425206,
+    "seen": 1795035921.2135983,
+    "ast_hash": "0cc085af2e98b05340dfbae88d8f41c5",
+    "semantic_hash": ""
+  },
+  "src/pages/Reports.tsx": {
+    "mtime": 1793792428.9440873,
+    "seen": 1795035921.2135994,
+    "ast_hash": "bb9c573d507d9e71b3cc796897e8f2cf",
+    "semantic_hash": ""
+  },
+  "src/pages/Rules.tsx": {
+    "mtime": 1793792428.9466321,
+    "seen": 1795035921.213601,
+    "ast_hash": "d20dd98fa574878d62c3bac86f9474cf",
+    "semantic_hash": ""
+  },
+  "src/state/session.tsx": {
+    "mtime": 1793792428.9502754,
+    "seen": 1795035921.2136059,
+    "ast_hash": "3b8657fd9d7a8463e1988152b306d9ef",
+    "semantic_hash": ""
+  },
+  "src/vite-env.d.ts": {
+    "mtime": 1793701848.4975443,
+    "seen": 1793704722.020098,
+    "ast_hash": "71f236b8197ded9b437c13c4bd5e1080",
+    "semantic_hash": "71f236b8197ded9b437c13c4bd5e1080"
+  },
+  "tsconfig.app.json": {
+    "mtime": 1793701848.4997356,
+    "seen": 1793704722.0201,
+    "ast_hash": "4a7a48d9899fcea3d7c4c8251a758381",
+    "semantic_hash": "4a7a48d9899fcea3d7c4c8251a758381"
+  },
+  "tsconfig.json": {
+    "mtime": 1793701848.5040987,
+    "seen": 1793704722.0201018,
+    "ast_hash": "852c3a5df14a4b43ac28e9554ebedf4a",
+    "semantic_hash": "852c3a5df14a4b43ac28e9554ebedf4a"
+  },
+  "tsconfig.node.json": {
+    "mtime": 1793701848.5065958,
+    "seen": 1793704722.020104,
+    "ast_hash": "5460c90520293bf8242f2c68a6c91fac",
+    "semantic_hash": "5460c90520293bf8242f2c68a6c91fac"
+  },
+  "vite.config.ts": {
+    "mtime": 1793792428.9543133,
+    "seen": 1795035921.214414,
+    "ast_hash": "1bdc808233b40c6db83887fe2ed0ae12",
+    "semantic_hash": ""
+  },
+  "server/hub.mjs": {
+    "mtime": 1793793908.9517775,
+    "seen": 1795035921.2134328,
+    "ast_hash": "21edf7e5f4ca4c00b602ede7bd5059e7",
+    "semantic_hash": ""
+  },
+  "server/index.mjs": {
+    "mtime": 1793793971.2323484,
+    "seen": 1795035921.2134352,
+    "ast_hash": "14ca64fadc6934e29db860eaa6e400cb",
+    "semantic_hash": ""
+  },
+  "server/learners.mjs": {
+    "mtime": 1793793971.2302282,
+    "seen": 1795035921.213437,
+    "ast_hash": "32c632f01514d6379d54cc193722248d",
+    "semantic_hash": ""
+  },
+  "server/lib.mjs": {
+    "mtime": 1793793908.3883674,
+    "seen": 1795035921.213439,
+    "ast_hash": "a8ef9da073dbe72b437462bd4076f5fd",
+    "semantic_hash": ""
+  },
+  "server/migrate.mjs": {
+    "mtime": 1793792428.7889035,
+    "seen": 1795035921.2134402,
+    "ast_hash": "19f018009c891d0e513718b1b6219e22",
+    "semantic_hash": ""
+  },
+  "server/mirror.mjs": {
+    "mtime": 1793793933.5584755,
+    "seen": 1795035921.2134416,
+    "ast_hash": "615936e402ca6f77093a10a137fc553f",
+    "semantic_hash": ""
+  },
+  "server/seed.mjs": {
+    "mtime": 1793792428.789906,
+    "seen": 1795035921.2134428,
+    "ast_hash": "4062a413aab9550fea2f1d9c3c7436f4",
+    "semantic_hash": ""
+  },
+  "src/assets/geo/counties.json": {
+    "mtime": 1793792428.7977033,
+    "seen": 1795035921.2134466,
+    "ast_hash": "9ab1ae7e37e514d5e7a45211118b79c9",
+    "semantic_hash": ""
+  },
+  "src/assets/geo/county/baringo.json": {
+    "mtime": 1793792428.7998822,
+    "seen": 1795035921.213448,
+    "ast_hash": "f8173cdfbf6c778bb066600c4b05d777",
+    "semantic_hash": ""
+  },
+  "src/assets/geo/county/bomet.json": {
+    "mtime": 1793792428.8020847,
+    "seen": 1795035921.2134495,
+    "ast_hash": "2e4dfa43437de626fc8382677175fe7f",
+    "semantic_hash": ""
+  },
+  "src/assets/geo/county/bungoma.json": {
+    "mtime": 1793792428.8036034,
+    "seen": 1795035921.2134507,
+    "ast_hash": "ac515a9652a98a8d958551011b2693ab",
+    "semantic_hash": ""
+  },
+  "src/assets/geo/county/busia.json": {
+    "mtime": 1793792428.8046248,
+    "seen": 1795035921.213452,
+    "ast_hash": "d60f4d95113e96d8f85bada74d358c79",
+    "semantic_hash": ""
+  },
+  "src/assets/geo/county/elgeyo-marakwet.json": {
+    "mtime": 1793792428.8056228,
+    "seen": 1795035921.2134535,
+    "ast_hash": "bfacdc556865afc4c3687a3005d57a1a",
+    "semantic_hash": ""
+  },
+  "src/assets/geo/county/embu.json": {
+    "mtime": 1793792428.807126,
+    "seen": 1795035921.213455,
+    "ast_hash": "a21051114c64f4d6b937da1647810df8",
+    "semantic_hash": ""
+  },
+  "src/assets/geo/county/garissa.json": {
+    "mtime": 1793792428.8091285,
+    "seen": 1795035921.213456,
+    "ast_hash": "f1250c0ed73674a293a611d2e787a193",
+    "semantic_hash": ""
+  },
+  "src/assets/geo/county/homa-bay.json": {
+    "mtime": 1793792428.8102756,
+    "seen": 1795035921.2134593,
+    "ast_hash": "2d959963aa4c200dbc59a12347a27742",
+    "semantic_hash": ""
+  },
+  "src/assets/geo/county/isiolo.json": {
+    "mtime": 1793792428.8112733,
+    "seen": 1795035921.2134607,
+    "ast_hash": "8cb64f8ed23195c259e3633c1947049b",
+    "semantic_hash": ""
+  },
+  "src/assets/geo/county/kajiado.json": {
+    "mtime": 1793792428.813268,
+    "seen": 1795035921.213462,
+    "ast_hash": "7181cf90ef9d5cef1628f57086ead2b8",
+    "semantic_hash": ""
+  },
+  "src/assets/geo/county/kakamega.json": {
+    "mtime": 1793792428.815263,
+    "seen": 1795035921.2134633,
+    "ast_hash": "4c8670b94976a81164e76ab51ecbdbd3",
+    "semantic_hash": ""
+  },
+  "src/assets/geo/county/kericho.json": {
+    "mtime": 1793792428.8167727,
+    "seen": 1795035921.2134643,
+    "ast_hash": "2d233b072c4e25861a78a581ab62beac",
+    "semantic_hash": ""
+  },
+  "src/assets/geo/county/kiambu.json": {
+    "mtime": 1793792428.8178253,
+    "seen": 1795035921.2134657,
+    "ast_hash": "b6fe6385a9ef6b8915b5bf12618728a9",
+    "semantic_hash": ""
+  },
+  "src/assets/geo/county/kilifi.json": {
+    "mtime": 1793792428.8198254,
+    "seen": 1795035921.213467,
+    "ast_hash": "f3db2ea13f00108ea531d921a6b1c6aa",
+    "semantic_hash": ""
+  },
+  "src/assets/geo/county/kirinyaga.json": {
+    "mtime": 1793792428.820822,
+    "seen": 1795035921.213468,
+    "ast_hash": "9ab88a5c2ba3a70e6236acd5052b449d",
+    "semantic_hash": ""
+  },
+  "src/assets/geo/county/kisii.json": {
+    "mtime": 1793792428.8218186,
+    "seen": 1795035921.2134697,
+    "ast_hash": "4cce4f8bf9351615b2818c46f456cee5",
+    "semantic_hash": ""
+  },
+  "src/assets/geo/county/kisumu.json": {
+    "mtime": 1793792428.8248117,
+    "seen": 1795035921.213471,
+    "ast_hash": "84251c2d1f4569346bf1d0930e7aff62",
+    "semantic_hash": ""
+  },
+  "src/assets/geo/county/kitui.json": {
+    "mtime": 1793792428.8268063,
+    "seen": 1795035921.213472,
+    "ast_hash": "6ee9ae7b4c4c3a2c829f41b4cc57e773",
+    "semantic_hash": ""
+  },
+  "src/assets/geo/county/kwale.json": {
+    "mtime": 1793792428.8279035,
+    "seen": 1795035921.2134733,
+    "ast_hash": "12fe3b502da15dd2c981e4721a1a8df9",
+    "semantic_hash": ""
+  },
+  "src/assets/geo/county/laikipia.json": {
+    "mtime": 1793792428.8299046,
+    "seen": 1795035921.2134745,
+    "ast_hash": "9eeab289d1b09119f5678142cefe7cc4",
+    "semantic_hash": ""
+  },
+  "src/assets/geo/county/lamu.json": {
+    "mtime": 1793792428.831011,
+    "seen": 1795035921.213476,
+    "ast_hash": "5b360889776d418b2c442843bec205a6",
+    "semantic_hash": ""
+  },
+  "src/assets/geo/county/machakos.json": {
+    "mtime": 1793792428.8330064,
+    "seen": 1795035921.2134771,
+    "ast_hash": "07764f8d20381a93532813207693f121",
+    "semantic_hash": ""
+  },
+  "src/assets/geo/county/makueni.json": {
+    "mtime": 1793792428.8350005,
+    "seen": 1795035921.2134783,
+    "ast_hash": "604aafd1866bf3d24ed668593831fe4f",
+    "semantic_hash": ""
+  },
+  "src/assets/geo/county/mandera.json": {
+    "mtime": 1793792428.836508,
+    "seen": 1795035921.2134795,
+    "ast_hash": "3d51d4e52ad7833bdd90f730ade19b62",
+    "semantic_hash": ""
+  },
+  "src/assets/geo/county/marsabit.json": {
+    "mtime": 1793792428.8375406,
+    "seen": 1795035921.2134807,
+    "ast_hash": "f2dddb78bc7353223a5a1b0b7df0cecb",
+    "semantic_hash": ""
+  },
+  "src/assets/geo/county/meru.json": {
+    "mtime": 1793792428.8400471,
+    "seen": 1795035921.213482,
+    "ast_hash": "56dcb7f1bbf219d0945898e059b5fe17",
+    "semantic_hash": ""
+  },
+  "src/assets/geo/county/migori.json": {
+    "mtime": 1793792428.8410451,
+    "seen": 1795035921.2134836,
+    "ast_hash": "4177138a1213ffb8237ad3052ae919d3",
+    "semantic_hash": ""
+  },
+  "src/assets/geo/county/mombasa.json": {
+    "mtime": 1793792428.843039,
+    "seen": 1795035921.2134848,
+    "ast_hash": "2b07f83233e575f9333ff7db38d6f25a",
+    "semantic_hash": ""
+  },
+  "src/assets/geo/county/murang-a.json": {
+    "mtime": 1793792428.8435445,
+    "seen": 1795035921.2134857,
+    "ast_hash": "a1ba2c8ea8cc60b761ce6e742a9751c6",
+    "semantic_hash": ""
+  },
+  "src/assets/geo/county/nairobi.json": {
+    "mtime": 1793792428.8452814,
+    "seen": 1795035921.2134874,
+    "ast_hash": "f2ea3a95d8d240893d863b166b133da7",
+    "semantic_hash": ""
+  },
+  "src/assets/geo/county/nakuru.json": {
+    "mtime": 1793792428.8483782,
+    "seen": 1795035921.2134883,
+    "ast_hash": "3ca43785db193d2805900b4407cfe929",
+    "semantic_hash": ""
+  },
+  "src/assets/geo/county/nandi.json": {
+    "mtime": 1793792428.849182,
+    "seen": 1795035921.21349,
+    "ast_hash": "58834385936f2b9f10687e5828e7246b",
+    "semantic_hash": ""
+  },
+  "src/assets/geo/county/narok.json": {
+    "mtime": 1793792428.8511813,
+    "seen": 1795035921.2134912,
+    "ast_hash": "00ecf617580b39d6d9574ed75ec252a2",
+    "semantic_hash": ""
+  },
+  "src/assets/geo/county/nyamira.json": {
+    "mtime": 1793792428.8521793,
+    "seen": 1795035921.2134924,
+    "ast_hash": "a075bfe9cd96fc9f91f843851c7b5619",
+    "semantic_hash": ""
+  },
+  "src/assets/geo/county/nyandarua.json": {
+    "mtime": 1793792428.8536828,
+    "seen": 1795035921.2134938,
+    "ast_hash": "0e857214579ae81830f9720a6c8e2ca1",
+    "semantic_hash": ""
+  },
+  "src/assets/geo/county/nyeri.json": {
+    "mtime": 1793792428.8553982,
+    "seen": 1795035921.213495,
+    "ast_hash": "747e74a818e69174485c62a31eaef943",
+    "semantic_hash": ""
+  },
+  "src/assets/geo/county/samburu.json": {
+    "mtime": 1793792428.8569417,
+    "seen": 1795035921.2134962,
+    "ast_hash": "6327e8b0a5a3a8e199caeb3cc85f3425",
+    "semantic_hash": ""
+  },
+  "src/assets/geo/county/siaya.json": {
+    "mtime": 1793792428.858979,
+    "seen": 1795035921.2134976,
+    "ast_hash": "02e842e753ce9fb4c57e87774114e0c1",
+    "semantic_hash": ""
+  },
+  "src/assets/geo/county/taita-taveta.json": {
+    "mtime": 1793792428.8599813,
+    "seen": 1795035921.2134988,
+    "ast_hash": "79e0ade1e9905b2c6aadc4d5aec682cf",
+    "semantic_hash": ""
+  },
+  "src/assets/geo/county/tana-river.json": {
+    "mtime": 1793792428.8621278,
+    "seen": 1795035921.2135005,
+    "ast_hash": "01b892d139302c46568925554bac1450",
+    "semantic_hash": ""
+  },
+  "src/assets/geo/county/tharaka.json": {
+    "mtime": 1793792428.8631284,
+    "seen": 1795035921.2135015,
+    "ast_hash": "1bea21b80661c27fa8376a63675acd41",
+    "semantic_hash": ""
+  },
+  "src/assets/geo/county/trans-nzoia.json": {
+    "mtime": 1793792428.866647,
+    "seen": 1795035921.213503,
+    "ast_hash": "5dc5334f32a01f8c1d1a218e459421d1",
+    "semantic_hash": ""
+  },
+  "src/assets/geo/county/turkana.json": {
+    "mtime": 1793792428.8728178,
+    "seen": 1795035921.2135043,
+    "ast_hash": "ad1a76d467df4e8d9895447b7eb3e12b",
+    "semantic_hash": ""
+  },
+  "src/assets/geo/county/uasin-gishu.json": {
+    "mtime": 1793792428.8752666,
+    "seen": 1795035921.2135057,
+    "ast_hash": "7159a9a73d3310c2198c5ed015ba9be2",
+    "semantic_hash": ""
+  },
+  "src/assets/geo/county/vihiga.json": {
+    "mtime": 1793792428.8770428,
+    "seen": 1795035921.2135072,
+    "ast_hash": "73239714e40147aa5c65cce2b7049f32",
+    "semantic_hash": ""
+  },
+  "src/assets/geo/county/wajir.json": {
+    "mtime": 1793792428.8780632,
+    "seen": 1795035921.2135084,
+    "ast_hash": "1b02a8d5ceaceacc684f7460930a8525",
+    "semantic_hash": ""
+  },
+  "src/assets/geo/county/west-pokot.json": {
+    "mtime": 1793792428.8800044,
+    "seen": 1795035921.2135093,
+    "ast_hash": "cdfbdf709cf1dd48facbad5b7dd1e767",
+    "semantic_hash": ""
+  },
+  "src/assets/geo/hierarchy.json": {
+    "mtime": 1793792428.8824165,
+    "seen": 1795035921.213511,
+    "ast_hash": "68c79a71389b74ef1967f8f43486762c",
+    "semantic_hash": ""
+  },
+  "src/auth/accounts.ts": {
+    "mtime": 1793792428.8896618,
+    "seen": 1795035921.213512,
+    "ast_hash": "c596fba5edec93e0a114448422adf3d6",
+    "semantic_hash": ""
+  },
+  "src/auth/policy.ts": {
+    "mtime": 1793792428.8906574,
+    "seen": 1795035921.2135131,
+    "ast_hash": "7b26a1aa8a4c40ec24949dcaeb109cd0",
+    "semantic_hash": ""
+  },
+  "src/components/AuthShell.tsx": {
+    "mtime": 1793792428.891657,
+    "seen": 1795035921.213516,
+    "ast_hash": "ec3f1cabf9da35e5a9ad70d1791a98b2",
+    "semantic_hash": ""
+  },
+  "src/components/DataTable.tsx": {
+    "mtime": 1793792428.8936498,
+    "seen": 1795035921.2135174,
+    "ast_hash": "ffcd80fb568f6d506831041acc9b6b2f",
+    "semantic_hash": ""
+  },
+  "src/components/DotMap.tsx": {
+    "mtime": 1793792428.894646,
+    "seen": 1795035921.2135186,
+    "ast_hash": "906dc0a2eea94dff29d8ddd7b42dc452",
+    "semantic_hash": ""
+  },
+  "src/components/MiniGlobe.tsx": {
+    "mtime": 1793792428.8991463,
+    "seen": 1795035921.2135217,
+    "ast_hash": "b18969f23c501dd392d5176c3ac8f80d",
+    "semantic_hash": ""
+  },
+  "src/components/SchoolDrill.tsx": {
+    "mtime": 1793792428.9011464,
+    "seen": 1795035921.213523,
+    "ast_hash": "88fa5d7d1434ff6ece26280fc3fab0c8",
+    "semantic_hash": ""
+  },
+  "src/data/geo.ts": {
+    "mtime": 1793792428.906695,
+    "seen": 1795035921.2135274,
+    "ast_hash": "c58d7ec1ba197d0f2c8b263ba924bf7d",
+    "semantic_hash": ""
+  },
+  "src/data/network.ts": {
+    "mtime": 1793792428.9082024,
+    "seen": 1795035921.2135289,
+    "ast_hash": "5139deed3d9f4da63631b778d8be6c84",
+    "semantic_hash": ""
+  },
+  "src/data/roles.ts": {
+    "mtime": 1793792428.9102013,
+    "seen": 1795035921.21353,
+    "ast_hash": "182bbab32a48eb8fb692f357427bd278",
+    "semantic_hash": ""
+  },
+  "src/data/schools.ts": {
+    "mtime": 1793792428.9133499,
+    "seen": 1795035921.213533,
+    "ast_hash": "55fd9a83a849d622a55802b51e23dc97",
+    "semantic_hash": ""
+  },
+  "src/lib/globeSupport.ts": {
+    "mtime": 1793792428.9223342,
+    "seen": 1795035921.2135396,
+    "ast_hash": "4258670925536a3fef05bfdb48e24e9e",
+    "semantic_hash": ""
+  },
+  "src/pages/Accounts.tsx": {
+    "mtime": 1793792428.9255533,
+    "seen": 1795035921.213548,
+    "ast_hash": "fe5a7f16061f9ff96491c04b4981db1b",
+    "semantic_hash": ""
+  },
+  "src/pages/ChangePassword.tsx": {
+    "mtime": 1793792428.9290583,
+    "seen": 1795035921.2135637,
+    "ast_hash": "2d57af314c39af4d71a32ca8c457d95c",
+    "semantic_hash": ""
+  },
+  "src/pages/Login.tsx": {
+    "mtime": 1793792428.939841,
+    "seen": 1795035921.2135944,
+    "ast_hash": "f20d290e053c65b3345e51f268c8f675",
+    "semantic_hash": ""
+  },
+  "src/pages/MapExplorer.tsx": {
+    "mtime": 1793792428.9408376,
+    "seen": 1795035921.213596,
+    "ast_hash": "772f2988573d4554dc49d0e61c549415",
+    "semantic_hash": ""
+  },
+  "src/pages/Schools.tsx": {
+    "mtime": 1793792428.9478204,
+    "seen": 1795035921.2136025,
+    "ast_hash": "605e4cdf65041544c9a702e016012744",
+    "semantic_hash": ""
+  },
+  "src/state/auth.tsx": {
+    "mtime": 1793792428.9492743,
+    "seen": 1795035921.2136042,
+    "ast_hash": "068c58a18d14c429d058b8431b2f0d0e",
+    "semantic_hash": ""
+  },
+  "tools/build-geo.mjs": {
+    "mtime": 1793792428.9533162,
+    "seen": 1795035921.2138414,
+    "ast_hash": "5a03a1eedebb769c2a83cb0ef1285693",
+    "semantic_hash": ""
+  },
+  "README.md": {
+    "mtime": 1793792428.7564726,
+    "seen": 1795035921.214416,
+    "ast_hash": "20c8ad70473f83755d76ffa018d8fdd4",
+    "semantic_hash": ""
+  },
+  "index.html": {
+    "mtime": 1793792428.7747834,
+    "seen": 1795035921.2144177,
+    "ast_hash": "ac9efb0dce46e3b59bcda4605ac15d6e",
+    "semantic_hash": ""
+  },
+  "test-accounts.local.md": {
+    "mtime": 1793791795.708823,
+    "seen": 1795035921.2144191,
+    "ast_hash": "cc2bcd0c6cac04ca4f54d1b6e62d7db6",
+    "semantic_hash": ""
+  },
+  "src/assets/login-school.jpg": {
+    "mtime": 1793792428.8876605,
+    "seen": 1795035921.214421,
+    "ast_hash": "0e048d94a44eac9f70de919a81f24d20",
+    "semantic_hash": ""
+  }
+}

@@ -7,6 +7,9 @@ import { useSession } from '../state/session'
 import { Card, Loaded, PageHead, StatusCell, StatusLegend, Swatch, Tile, useApi } from '../components/ui'
 import { DataTable } from '../components/DataTable'
 import { fmtDay, fmtShort, METHOD_LABEL, pct, pp, REASON_LABEL, weekdayOf } from '../lib/format'
+import { DemoNote } from '../components/LiveBits'
+import { useLive } from '../data/live'
+import LiveLearner from './live/LiveLearner'
 
 const METHOD_COLOR: Record<CaptureMethod, string> = {
   PALM_VEIN: 'var(--s-palm)',
@@ -16,6 +19,13 @@ const METHOD_COLOR: Record<CaptureMethod, string> = {
 
 export default function Learner() {
   const { studentId = '' } = useParams()
+  const { session } = useSession()
+  const live = useLive(session)
+  if (live === 'loading') return <div className="card empty">Loading…</div>
+  return live ? <LiveLearner studentId={studentId} /> : <DemoLearner studentId={studentId} />
+}
+
+function DemoLearner({ studentId }: { studentId: string }) {
   const { session, rules, followUps, setFollowUp } = useSession()
   const navigate = useNavigate()
   const q = useApi(['learner', session, studentId, rules], () => getLearner(session, studentId, rules))
@@ -45,6 +55,7 @@ export default function Learner() {
               )}
             </PageHead>
 
+            <DemoNote />
             <div className="grid tiles">
               <Tile
                 label="Term attendance"

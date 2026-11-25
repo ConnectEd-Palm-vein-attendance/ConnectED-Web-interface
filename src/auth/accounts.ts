@@ -75,6 +75,7 @@ export const changePassword = (current: string, next: string) =>
 
 // ---------------------------------------------------------------- management
 export const listAccounts = () => call<{ accounts: PublicAccount[] }>('GET', '/api/accounts').then((r) => r.accounts)
+export const listClasses = () => call<{ classes: { classId: string; schoolId: string; name: string }[] }>('GET', '/api/accounts/classes').then((r) => r.classes)
 export const listEvents = () => call<{ events: AccountEvent[] }>('GET', '/api/accounts/events').then((r) => r.events)
 
 export function canManage(actor: PublicAccount, target: PublicAccount) {

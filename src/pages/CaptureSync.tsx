@@ -5,8 +5,28 @@ import { useSession } from '../state/session'
 import { DataTable } from '../components/DataTable'
 import { axisProps, Card, ChartCard, Denied, Loaded, PageHead, Swatch, Tile, Tip, useApi } from '../components/ui'
 import { fmtLong, fmtMinutes, fmtShort, fmtStamp, pct } from '../lib/format'
+import { DemoNote } from '../components/LiveBits'
+import { useLive } from '../data/live'
+import LiveCaptureSync from './live/LiveCaptureSync'
+
+const CAPTURE_SUB =
+  'How quickly classroom check-ins reach the dashboard, and how well each scanner is working. This is the research latency metric, kept separate from attendance rate.'
 
 export default function CaptureSync() {
+  const { session } = useSession()
+  const live = useLive(session)
+  if (!can(session.role, 'capture')) return <Denied message="Capture and sync diagnostics are for school and system administrators." />
+  if (live === 'loading') return <div className="card empty">Loading…</div>
+  if (!live) return <DemoCaptureSync />
+  return (
+    <>
+      <PageHead title="Capture & sync" sub={CAPTURE_SUB} />
+      <LiveCaptureSync />
+    </>
+  )
+}
+
+function DemoCaptureSync() {
   const { session } = useSession()
   const meta = getMeta(session.schoolId)
   const q = useApi(['capture', session], () => getCaptureQuality(session))
@@ -14,10 +34,8 @@ export default function CaptureSync() {
 
   return (
     <>
-      <PageHead
-        title="Capture & sync"
-        sub="How quickly classroom check-ins reach the dashboard, and how well each scanner is working. This is the research latency metric, kept separate from attendance rate."
-      />
+      <PageHead title="Capture & sync" sub={CAPTURE_SUB} />
+      <DemoNote />
       <Loaded q={q}>
         {(c) => {
           const weekly = c.weekly

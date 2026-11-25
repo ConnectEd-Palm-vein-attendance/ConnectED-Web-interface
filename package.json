@@ -10,7 +10,9 @@
     "preview": "vite preview",
     "server": "node --env-file=server/.env server/index.mjs",
     "db:migrate": "node --env-file=server/.env server/migrate.mjs",
+    "test:server": "node --test server/test/*.test.mjs",
     "db:seed": "node --env-file=server/.env server/seed.mjs",
+    "db:demo": "node --env-file=server/.env server/demo-data.mjs",
     "dev:all": "concurrently -k -n web,api -c green,cyan \"npm run dev\" \"npm run server\""
   },
   "dependencies": {
@@ -28,6 +30,7 @@
     "ws": "^8.22.1"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.5.16",
     "@eslint/js": "^9.25.0",
     "@types/d3-geo": "^3.1.1",
     "@types/react": "^19.1.2",

@@ -38,11 +38,12 @@ export type Area =
   | 'accounts'
   | 'schools'
   | 'map'
+  | 'calendar'
 
 export const ROLE_AREAS: Record<Role, Area[]> = {
-  SYSTEM_ADMIN: ['schools', 'map', 'early-warning', 'overview', 'classes', 'reports', 'rules', 'enrolment', 'capture', 'identification', 'audit', 'accounts'],
-  SCHOOL_ADMIN: ['early-warning', 'overview', 'classes', 'reports', 'rules', 'enrolment', 'capture', 'audit', 'accounts'],
-  HEAD_TEACHER: ['early-warning', 'overview', 'classes', 'reports', 'rules', 'audit'],
+  SYSTEM_ADMIN: ['schools', 'map', 'early-warning', 'overview', 'classes', 'reports', 'rules', 'calendar', 'enrolment', 'capture', 'identification', 'audit', 'accounts'],
+  SCHOOL_ADMIN: ['early-warning', 'overview', 'classes', 'reports', 'rules', 'calendar', 'enrolment', 'capture', 'audit', 'accounts'],
+  HEAD_TEACHER: ['early-warning', 'overview', 'classes', 'reports', 'rules', 'calendar', 'audit'],
   CLASS_TEACHER: ['early-warning', 'overview', 'classes', 'reports'],
   COUNSELLOR: ['early-warning'],
 }

@@ -6,6 +6,9 @@ import { useSession } from '../state/session'
 import { DataTable } from '../components/DataTable'
 import { axisProps, Card, ChartCard, Loaded, PageHead, StatusCell, StatusLegend, Swatch, Tip, useApi } from '../components/ui'
 import { fmtShort, pct, pctTicks, weekdayOf as weekday } from '../lib/format'
+import { DemoNote } from '../components/LiveBits'
+import { useLive } from '../data/live'
+import LiveClassRegister from './live/LiveClassRegister'
 
 const RANGES = [
   { weeks: 2, label: '2 weeks' },
@@ -16,16 +19,25 @@ const RANGES = [
 export default function ClassRegister() {
   const { classId = '' } = useParams()
   const { session } = useSession()
+  const live = useLive(session)
+  if (live === 'loading') return <div className="card empty">Loading…</div>
+  return live ? <LiveClassRegister classId={classId} /> : <DemoClassRegister classId={classId} />
+}
+
+function DemoClassRegister({ classId }: { classId: string }) {
+  const { session } = useSession()
   const [weeks, setWeeks] = useState(4)
   const q = useApi(['register', session, classId, weeks], () => getClassRegister(session, classId, weeks))
 
   return (
     <Loaded q={q}>
       {(r) => {
-        const yAxis = pctTicks(Math.min(...r.weekly.flatMap((w) => [w.classRate, w.schoolRate])) - 1)
+        const rates = r.weekly.flatMap((w) => [w.classRate, w.schoolRate]).filter((x): x is number => x !== null)
+        const yAxis = pctTicks(Math.min(...rates) - 1)
         return (
           <>
             <PageHead title={`${r.cls.name} register`} sub={`${r.teacher.name} · ${r.rows.length} learners · term attendance ${pct(r.termRate)}`} />
+            <DemoNote />
 
             <Card
               title="Daily register"
@@ -99,16 +111,18 @@ export default function ClassRegister() {
 
             <div className="stack">
               <ChartCard
-                title="Weekly attendance: class vs school"
+                title={r.compareSchool ? 'Weekly attendance: class vs school' : 'Weekly attendance'}
                 sub="Week starting"
                 legend={
                   <>
                     <span>
                       <Swatch color="var(--s-main)" /> {r.cls.name}
                     </span>
-                    <span>
-                      <Swatch color="var(--s-context)" /> Whole school
-                    </span>
+                    {r.compareSchool && (
+                      <span>
+                        <Swatch color="var(--s-context)" /> Whole school
+                      </span>
+                    )}
                   </>
                 }
                 chart={
@@ -128,22 +142,22 @@ export default function ClassRegister() {
                                 title={`Week of ${fmtShort(w.week)}`}
                                 rows={[
                                   { label: r.cls.name, value: pct(w.classRate), color: 'var(--s-main)' },
-                                  { label: 'Whole school', value: pct(w.schoolRate), color: 'var(--s-context)' },
+                                  ...(w.schoolRate !== null ? [{ label: 'Whole school', value: pct(w.schoolRate), color: 'var(--s-context)' }] : []),
                                 ]}
                               />
                             )
                           }}
                         />
-                        <Line dataKey="schoolRate" stroke="var(--s-context)" strokeWidth={2} dot={false} />
+                        {r.compareSchool && <Line dataKey="schoolRate" stroke="var(--s-context)" strokeWidth={2} dot={false} />}
                         <Line dataKey="classRate" stroke="var(--s-main)" strokeWidth={2} dot={{ r: 3, fill: 'var(--s-main)', stroke: 'var(--surface)', strokeWidth: 2 }} />
                       </LineChart>
                     </ResponsiveContainer>
                   </div>
                 }
                 table={{
-                  head: ['Week of', r.cls.name, 'Whole school'],
-                  alignRight: [1, 2],
-                  rows: r.weekly.map((w) => [fmtShort(w.week), pct(w.classRate), pct(w.schoolRate)]),
+                  head: ['Week of', r.cls.name, ...(r.compareSchool ? ['Whole school'] : [])],
+                  alignRight: r.compareSchool ? [1, 2] : [1],
+                  rows: r.weekly.map((w) => [fmtShort(w.week), pct(w.classRate), ...(w.schoolRate !== null ? [pct(w.schoolRate)] : [])]),
                 }}
               />
             </div>

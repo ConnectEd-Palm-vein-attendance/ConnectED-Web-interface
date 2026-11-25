@@ -3,12 +3,14 @@ import { getMeta, type Session } from '../data/api'
 import { SCHOOLS } from '../data/schools'
 import { DEFAULT_RULES, sanitizeRules, type AbsenceRules, type FollowUp } from '../data/rules'
 import { useAuth } from './auth'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { getServerRules, putServerRules } from '../data/live'
 
 const THEMES = ['system', 'light', 'dark']
 
-// Browser storage holds only per-viewer conveniences for this prototype (term,
-// theme, a draft of the rules). In the real platform rules and follow-up status are
-// shared state and belong on the server.
+// Browser storage holds only per-viewer conveniences (term, theme, follow-up status). The
+// absence rules are shared per school and live on the server; the browser copy is only a
+// fallback for when the API can't be reached (the dashboard running on demo data alone).
 function load<T>(key: string, fallback: T): T {
   try {
     const raw = localStorage.getItem(key)
@@ -41,7 +43,10 @@ interface Ctx {
   setSchool: (id: string) => void
   setTheme: (t: Theme) => void
   rules: AbsenceRules
-  setRules: (r: AbsenceRules) => void
+  /** saves to the server for the school in view (falls back to this browser if there is no server) */
+  setRules: (r: AbsenceRules) => Promise<void>
+  /** who last changed the school's rules, when they come from the server */
+  rulesInfo: { loading: boolean; shared: boolean; isDefault: boolean; updatedBy: string | null; updatedAt: string | null }
   followUps: Record<string, FollowUp>
   setFollowUp: (studentId: string, f: FollowUp) => void
 }
@@ -60,7 +65,17 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       theme: THEMES.includes(p.theme) ? p.theme : 'system',
     }
   })
-  const [rules, setRulesState] = useState<AbsenceRules>(() => sanitizeRules(load('ce.rules', DEFAULT_RULES)))
+  const [localRules, setLocalRules] = useState<AbsenceRules>(() => sanitizeRules(load('ce.rules', DEFAULT_RULES)))
+  const qc = useQueryClient()
+  const schoolId = user.role === 'SYSTEM_ADMIN' ? prefs.schoolId : (user.schoolId ?? SCHOOLS[0].school_id)
+  const base = { role: user.role, schoolId, userSchoolId: user.schoolId, termId: prefs.termId, teacherClassId: user.classId ?? 'CLS-G5' }
+  const server = useQuery({
+    queryKey: ['rules', schoolId],
+    queryFn: () => getServerRules(base),
+    retry: false,
+    staleTime: 60_000,
+  })
+  const rules = useMemo(() => (server.data ? sanitizeRules(server.data.rules) : localRules), [server.data, localRules])
   const [followUps, setFollowUps] = useState<Record<string, FollowUp>>(() => load('ce.followups', {}))
 
   useEffect(() => save('ce.prefs', prefs), [prefs])
@@ -70,10 +85,20 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     else el.setAttribute('data-theme', prefs.theme)
   }, [prefs.theme])
 
-  const setRules = useCallback((r: AbsenceRules) => {
-    setRulesState(r)
-    save('ce.rules', r)
-  }, [])
+  const serverOk = Boolean(server.data)
+  const setRules = useCallback(
+    async (r: AbsenceRules) => {
+      if (serverOk) {
+        await putServerRules({ role: user.role, schoolId, userSchoolId: user.schoolId, termId: '', teacherClassId: '' }, r)
+        // flags, insights and the live pages all depend on the rules
+        await qc.invalidateQueries()
+        return
+      }
+      setLocalRules(r)
+      save('ce.rules', r)
+    },
+    [serverOk, qc, user.role, user.schoolId, schoolId],
+  )
   const setFollowUp = useCallback((id: string, f: FollowUp) => {
     setFollowUps((prev) => {
       const next = { ...prev, [id]: f }
@@ -86,7 +111,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     () => ({
       session: {
         role: user.role,
-        schoolId: user.role === 'SYSTEM_ADMIN' ? prefs.schoolId : (user.schoolId ?? SCHOOLS[0].school_id),
+        schoolId,
         userSchoolId: user.schoolId,
         termId: prefs.termId,
         teacherClassId: user.classId ?? 'CLS-G5' },
@@ -96,10 +121,17 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       setTheme: (theme) => setPrefs((p) => ({ ...p, theme })),
       rules,
       setRules,
+      rulesInfo: {
+        loading: server.isPending,
+        shared: serverOk,
+        isDefault: server.data?.isDefault ?? true,
+        updatedBy: server.data?.updatedBy ?? null,
+        updatedAt: server.data?.updatedAt ?? null,
+      },
       followUps,
       setFollowUp,
     }),
-    [user, prefs, rules, setRules, followUps, setFollowUp],
+    [user, prefs, schoolId, rules, setRules, server.data, server.isPending, serverOk, followUps, setFollowUp],
   )
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>
 }

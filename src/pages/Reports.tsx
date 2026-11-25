@@ -4,6 +4,9 @@ import { useSession } from '../state/session'
 import { Card, Loaded, PageHead, Tile, useApi } from '../components/ui'
 import { DataTable } from '../components/DataTable'
 import { downloadCsv, fmtLong, pct } from '../lib/format'
+import { DemoNote } from '../components/LiveBits'
+import { useLive } from '../data/live'
+import LiveReports from './live/LiveReports'
 
 const KPI_DEFS: [string, string][] = [
   ['Attendance rate', '(Present + Late) ÷ learner-days marked, for the selected term.'],
@@ -14,10 +17,8 @@ const KPI_DEFS: [string, string][] = [
 ]
 
 export default function Reports() {
-  const { session, rules } = useSession()
-  const meta = getMeta(session.schoolId)
-  const q = useApi(['report', session, rules], () => getTermReport(session, rules))
-
+  const { session } = useSession()
+  const live = useLive(session)
   return (
     <>
       <PageHead title="Term reports" sub="Summary for sharing with the school board or sub-county office. Print it, or export the numbers.">
@@ -25,6 +26,19 @@ export default function Reports() {
           <Printer size={16} /> Print
         </button>
       </PageHead>
+      {live === 'loading' ? <div className="card empty">Loading…</div> : live ? <LiveReports /> : <DemoReports />}
+    </>
+  )
+}
+
+function DemoReports() {
+  const { session, rules } = useSession()
+  const meta = getMeta(session.schoolId)
+  const q = useApi(['report', session, rules], () => getTermReport(session, rules))
+
+  return (
+    <>
+      <DemoNote />
       <Loaded q={q}>
         {(r) => {
           const tot = r.classRows.reduce(

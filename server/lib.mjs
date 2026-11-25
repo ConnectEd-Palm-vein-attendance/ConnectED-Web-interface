@@ -9,6 +9,25 @@ import { readFile } from 'node:fs/promises'
 neonConfig.webSocketConstructor = ws
 export const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 5 })
 
+/** The small database surface the sync code needs: query, and tx for one atomic unit of work. */
+export const db = {
+  query: (sql, params) => pool.query(sql, params),
+  async tx(fn) {
+    const c = await pool.connect()
+    try {
+      await c.query('BEGIN')
+      const out = await fn({ query: (sql, params) => c.query(sql, params) })
+      await c.query('COMMIT')
+      return out
+    } catch (e) {
+      await c.query('ROLLBACK').catch(() => {})
+      throw e
+    } finally {
+      c.release()
+    }
+  },
+}
+
 const scrypt = promisify(crypto.scrypt)
 const N = 16384
 

@@ -5,6 +5,9 @@ import { DEFAULT_RULES, type AbsenceRules } from '../data/rules'
 import { can } from '../data/roles'
 import { useSession } from '../state/session'
 import { Card, Denied, PageHead, useApi } from '../components/ui'
+import { liveFlags, previewFlags, useLive } from '../data/live'
+import { schoolById } from '../data/schools'
+import { fmtStamp } from '../lib/format'
 
 interface RuleDef {
   key: keyof AbsenceRules
@@ -23,11 +26,39 @@ const DEFS: RuleDef[] = [
 ]
 
 export default function Rules() {
-  const { session, rules, setRules } = useSession()
+  const { session, rules, setRules, rulesInfo } = useSession()
   const [draft, setDraft] = useState<AbsenceRules>(rules)
   const [saved, setSaved] = useState(false)
-  const current = useApi(['flags', session, rules], () => listFlags(session, rules))
-  const preview = useApi(['flags', session, draft], () => listFlags(session, draft))
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  // the draft starts again from the saved rules when they arrive, change, or the school changes
+  const source = `${session.schoolId}|${JSON.stringify(rules)}`
+  const [draftOf, setDraftOf] = useState(source)
+  if (draftOf !== source) {
+    if (!draftOf.startsWith(`${session.schoolId}|`)) {
+      setSaved(false)
+      setError(null)
+    }
+    setDraftOf(source)
+    setDraft(rules)
+  }
+  const live = useLive(session) === true
+  // the effect is measured on the school's real registers once it has them, else on the demo data
+  const current = useApi(['rules-current', live, session, rules], async () => (live ? (await liveFlags(session)).flags : await listFlags(session, rules)))
+  const preview = useApi(['rules-preview', live, session, draft], async () => (live ? (await previewFlags(session, draft)).flags : await listFlags(session, draft)))
+  const schoolName = schoolById(session.schoolId)?.name ?? session.schoolId
+  const save = async () => {
+    setSaving(true)
+    setError(null)
+    try {
+      await setRules(draft)
+      setSaved(true)
+    } catch (e) {
+      setError((e as Error).message)
+    } finally {
+      setSaving(false)
+    }
+  }
 
   if (!can(session.role, 'rules')) return <Denied message="Only the head teacher or an administrator can change the absence rules." />
 
@@ -45,7 +76,10 @@ export default function Rules() {
 
   return (
     <>
-      <PageHead title="Absence rules" sub="The thresholds that decide who appears on the early-warning list. A learner is flagged when any one rule is met." />
+      <PageHead
+        title="Absence rules"
+        sub={`The thresholds that decide who appears on the early-warning list for ${schoolName}. A learner is flagged when any one rule is met.`}
+      />
       <div className="grid two-one">
         <Card title="Thresholds">
           {DEFS.map((d) => (
@@ -79,19 +113,28 @@ export default function Rules() {
           <div className="filters" style={{ marginTop: 16, marginBottom: 0 }}>
             <button
               className="btn primary"
-              disabled={!changed}
-              onClick={() => {
-                setRules(draft)
-                setSaved(true)
-              }}
+              disabled={!changed || saving || rulesInfo.loading}
+              onClick={save}
             >
-              Save rules
+              {saving ? 'Saving…' : 'Save rules'}
             </button>
             <button className="btn" onClick={() => { setDraft(DEFAULT_RULES); setSaved(false) }}>
               <RotateCcw size={16} /> Defaults
             </button>
-            {saved && <span className="badge ok">Saved</span>}
+            {saved && !changed && <span className="badge ok">Saved</span>}
           </div>
+          {error && (
+            <div className="form-error" role="alert" style={{ marginTop: 12 }}>
+              {error}
+            </div>
+          )}
+          <p className="muted small" style={{ marginTop: 12 }}>
+            {!rulesInfo.shared
+              ? 'The server is not reachable, so these rules are kept in this browser only.'
+              : rulesInfo.isDefault
+                ? 'This school is using the default rules.'
+                : `Last changed by ${rulesInfo.updatedBy ?? 'someone'}${rulesInfo.updatedAt ? `, ${fmtStamp(new Date(rulesInfo.updatedAt).toISOString())}` : ''}.`}
+          </p>
         </Card>
 
         <div className="grid" style={{ alignContent: 'start' }}>
@@ -118,8 +161,9 @@ export default function Rules() {
             </div>
           </Card>
           <div className="note">
-            Rules are deliberately simple and explainable (FR-07). In the CSG platform the Attendance Tracker product owner
-            approves threshold changes, and each change is written to the audit log. In this prototype the rules are kept in your browser only.
+            Rules are deliberately simple and explainable (FR-07). They apply to everyone at {schoolName}: the early-warning list, learner pages and
+            the insight cards all flag on them, and the analysis re-runs within a minute of a change. Each change is recorded with who made it.
+            {live ? ' The effect above is counted on this school’s synced registers.' : ' The effect above is counted on the demo data until this school syncs.'}
           </div>
         </div>
       </div>

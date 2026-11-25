@@ -23,8 +23,11 @@ const demo = [
 // same list the dashboard uses, so ids and names can't drift
 for (const sc of SCHOOLS) {
   await pool.query(
-    'INSERT INTO schools (school_id, name, county) VALUES ($1,$2,$3) ON CONFLICT (school_id) DO UPDATE SET name = EXCLUDED.name, county = EXCLUDED.county',
-    [sc.school_id, sc.name, sc.county],
+    `INSERT INTO schools (school_id, name, county, constituency, ward, hub_school_id) VALUES ($1,$2,$3,$4,$5,$6)
+     ON CONFLICT (school_id) DO UPDATE SET name = EXCLUDED.name, county = EXCLUDED.county, constituency = EXCLUDED.constituency, ward = EXCLUDED.ward,
+       hub_school_id = COALESCE(schools.hub_school_id, EXCLUDED.hub_school_id)`,
+    // the same mapping schema.sql applies: SCH-0001 is the hub's SCH01
+    [sc.school_id, sc.name, sc.county, sc.constituency ?? null, sc.ward ?? null, /^SCH-000[1-5]$/.test(sc.school_id) ? `SCH0${sc.school_id.slice(-1)}` : null],
   )
 }
 

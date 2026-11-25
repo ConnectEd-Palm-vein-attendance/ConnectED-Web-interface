@@ -1,0 +1,23 @@
+{
+  "0": "synthetic.ts",
+  "1": "package.json",
+  "2": "api.ts",
+  "3": "session.tsx",
+  "4": "ui.tsx",
+  "5": "compilerOptions",
+  "6": "compilerOptions",
+  "7": "index.mjs",
+  "8": "App.tsx",
+  "9": "devDependencies",
+  "10": "MapExplorer.tsx",
+  "11": "network.ts",
+  "12": "build-geo.mjs",
+  "13": "tsconfig.json",
+  "14": "vite-env.d.ts",
+  "15": "dependencies",
+  "16": "scripts",
+  "17": "main.tsx",
+  "18": "vite",
+  "19": "allowScripts",
+  "20": "test-accounts.local.md"
+}

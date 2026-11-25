@@ -424,7 +424,8 @@ export async function getClassRegister(s: Session, classId: string, weeks: numbe
   const allDays = ds.schoolDays[t.term_id]
   const days = weeks >= 99 ? allDays : allDays.slice(-weeks * 5)
   const daySet = new Set(days)
-  const cls = classById.get(classId)!
+  const cls = classById.get(classId)
+  if (!cls) throw new Error('There is no sample data for your class. Its register appears once it syncs.')
   const learners = ds.students
     .filter((st) => st.class_id === classId)
     .sort((a, b) => a.last_name.localeCompare(b.last_name) || a.first_name.localeCompare(b.first_name))
@@ -442,16 +443,18 @@ export async function getClassRegister(s: Session, classId: string, weeks: numbe
   })
   const termRecs = ds.records.filter((r) => inTerm(r, t))
   const weeksList = [...new Set(allDays.map(weekOf))]
+  // class teachers see their class on its own, without the school-wide figures
+  const compareSchool = s.role !== 'CLASS_TEACHER'
   const weekly = weeksList.map((w) => {
     const inWeek = (r: AttendanceRecord) => weekOf(r.date) === w
     return {
       week: w,
       classRate: rate(termRecs.filter((r) => r.class_id === classId && inWeek(r))),
-      schoolRate: rate(termRecs.filter(inWeek)),
+      schoolRate: compareSchool ? rate(termRecs.filter(inWeek)) : null,
     }
   })
   const teacher = ds.teachers.find((x) => x.teacher_id === cls.teacher_id)!
-  return { cls, teacher, days, rows, weekly, termRate: rate(termRecs.filter((r) => r.class_id === classId)) }
+  return { cls, teacher, days, rows, weekly, compareSchool, termRate: rate(termRecs.filter((r) => r.class_id === classId)) }
 }
 
 // ---------------------------------------------------------------- learner profile

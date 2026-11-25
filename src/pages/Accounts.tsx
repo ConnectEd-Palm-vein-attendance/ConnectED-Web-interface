@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Copy, KeyRound, Power, UserPlus } from 'lucide-react'
-import { canManage, createAccount, listAccounts, listEvents, resetPassword, setActive, type AccountEvent, type PublicAccount } from '../auth/accounts'
+import { canManage, createAccount, listAccounts, listClasses, listEvents, resetPassword, setActive, type AccountEvent, type PublicAccount } from '../auth/accounts'
 import { getMeta } from '../data/api'
 import { schoolById, SCHOOLS } from '../data/schools'
 import { CREATABLE_ROLES, ROLE_BLURB, ROLE_LABEL, can } from '../data/roles'
@@ -49,11 +49,13 @@ export default function Accounts() {
   const [classId, setClassId] = useState('')
   const [schoolId, setSchoolId] = useState(SCHOOLS[0].school_id)
   const [busy, setBusy] = useState(false)
+  const [synced, setSynced] = useState<Awaited<ReturnType<typeof listClasses>>>([])
 
   const allowed = !!user && can(user.role, 'accounts')
   const load = useCallback(async () => {
     try {
-      const [a, e] = await Promise.all([listAccounts(), listEvents()])
+      const [a, e, c] = await Promise.all([listAccounts(), listEvents(), listClasses()])
+      setSynced(c)
       setAccounts(a)
       setEvents(e)
     } catch (err) {
@@ -70,6 +72,12 @@ export default function Accounts() {
     void load()
     refresh()
   }
+
+  // the school's synced classes; a school that hasn't synced yet offers the demo ones
+  const targetSchool = actor.role === 'SYSTEM_ADMIN' ? schoolId : actor.schoolId
+  const own = synced.filter((c) => c.schoolId === targetSchool)
+  const classOptions = own.length ? own : meta.classes.map((c) => ({ classId: c.class_id, name: c.name }))
+  const className = (id: string | null) => synced.find((c) => c.classId === id)?.name ?? meta.classes.find((c) => c.class_id === id)?.name ?? id ?? ''
 
   async function create(e: FormEvent) {
     e.preventDefault()
@@ -98,7 +106,7 @@ export default function Accounts() {
     }
   }
 
-  const scopeOf = (a: PublicAccount) => (a.role === 'SYSTEM_ADMIN' ? 'All schools' : a.role === 'CLASS_TEACHER' ? (meta.classes.find((c) => c.class_id === a.classId)?.name ?? a.classId ?? '') : (schoolById(a.schoolId ?? '')?.name ?? a.schoolId ?? ''))
+  const scopeOf = (a: PublicAccount) => (a.role === 'SYSTEM_ADMIN' ? 'All schools' : a.role === 'CLASS_TEACHER' ? className(a.classId) : (schoolById(a.schoolId ?? '')?.name ?? a.schoolId ?? ''))
 
   return (
     <>
@@ -195,7 +203,14 @@ export default function Accounts() {
                 {actor.role === 'SYSTEM_ADMIN' && role !== 'SYSTEM_ADMIN' && (
                   <label className="field">
                     School
-                    <select className="select" value={schoolId} onChange={(e) => setSchoolId(e.target.value)}>
+                    <select
+                      className="select"
+                      value={schoolId}
+                      onChange={(e) => {
+                        setSchoolId(e.target.value)
+                        setClassId('')
+                      }}
+                    >
                       {SCHOOLS.map((sc) => (
                         <option key={sc.school_id} value={sc.school_id}>
                           {sc.name} · {sc.county}
@@ -209,8 +224,8 @@ export default function Accounts() {
                     Assigned class
                     <select className="select" value={classId} onChange={(e) => setClassId(e.target.value)} required>
                       <option value="">Choose a class…</option>
-                      {meta.classes.map((c) => (
-                        <option key={c.class_id} value={c.class_id}>
+                      {classOptions.map((c) => (
+                        <option key={c.classId} value={c.classId}>
                           {c.name}
                         </option>
                       ))}

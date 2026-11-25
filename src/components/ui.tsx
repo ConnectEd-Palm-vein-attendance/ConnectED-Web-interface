@@ -9,7 +9,10 @@ import { fmtDay, STATUS_LABEL, STATUS_LETTER } from '../lib/format'
 // ---------------------------------------------------------------- data loading
 // eslint-disable-next-line react-refresh/only-export-components
 export function useApi<T>(key: unknown[], fn: () => Promise<T>) {
-  return useQuery({ queryKey: key, queryFn: fn, placeholderData: keepPreviousData, retry: false })
+  // synced registers change under an open page; the built-in demo data never does
+  const first = String(key[0])
+  const synced = first.startsWith('live') || first === 'nav-flags' || first.startsWith('rules-')
+  return useQuery({ queryKey: key, queryFn: fn, placeholderData: keepPreviousData, retry: false, ...(synced ? { staleTime: 60_000, refetchInterval: 5 * 60_000 } : {}) })
 }
 
 /** Renders loading / denied / error states around a query result. */

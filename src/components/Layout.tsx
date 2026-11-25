@@ -21,8 +21,11 @@ import {
   UserCog,
   Users,
   FlaskConical,
+  CalendarDays,
+  Sparkles,
 } from 'lucide-react'
 import { getMeta, listFlags } from '../data/api'
+import { LIVE_PAGES, liveFlags, useLiveQuery } from '../data/live'
 import { can, ROLE_LABEL, type Area } from '../data/roles'
 import { SCHOOLS } from '../data/schools'
 import { useAuth } from '../state/auth'
@@ -65,7 +68,12 @@ export function Layout() {
   const loc = useLocation()
   useEffect(() => setOpen(false), [loc.pathname])
 
-  const flags = useApi(['flags', session, rules], () => listFlags(session, rules))
+  const liveQuery = useLiveQuery(session)
+  const liveStatus = liveQuery.data
+  const live = liveStatus?.live === true
+  const flags = useApi(['nav-flags', live, session, rules], async () => (live ? (await liveFlags(session)).flags : liveStatus ? await listFlags(session, rules) : []))
+  // the header describes the data on this page: live pages show synced registers once the school has them
+  const liveHere = live && LIVE_PAGES.some((p) => loc.pathname.startsWith(p))
   const myClass = session.role === 'CLASS_TEACHER'
   // Pages that show platform-wide data stay general: no school picker. Accounts and identification tests aren't per term, so they hide it.
   const general = ['/schools', '/map', '/accounts', '/identification'].some((p) => loc.pathname.startsWith(p))
@@ -74,13 +82,15 @@ export function Layout() {
   const main: Item[] = [
     { to: '/schools', label: 'All schools', icon: <Building2 size={18} />, area: 'schools' },
     { to: '/map', label: 'Map', icon: <MapIcon size={18} />, area: 'map' },
+    { to: '/insights', label: 'Insights', icon: <Sparkles size={18} />, area: 'overview' },
     { to: '/early-warning', label: 'Early warning', icon: <BellRing size={18} />, area: 'early-warning', badge: true },
-    { to: '/overview', label: 'School overview', icon: <LayoutDashboard size={18} />, area: 'overview' },
+    { to: '/overview', label: myClass ? 'Class overview' : 'School overview', icon: <LayoutDashboard size={18} />, area: 'overview' },
     myClass
       ? { to: `/classes/${session.teacherClassId}`, label: 'My class register', icon: <Users size={18} />, area: 'classes' }
       : { to: '/classes', label: 'Classes', icon: <Users size={18} />, area: 'classes' },
     { to: '/reports', label: 'Term reports', icon: <FileText size={18} />, area: 'reports' },
     { to: '/rules', label: 'Absence rules', icon: <SlidersHorizontal size={18} />, area: 'rules' },
+    { to: '/calendar', label: 'School calendar', icon: <CalendarDays size={18} />, area: 'calendar' },
   ]
   const admin: Item[] = [
     { to: '/accounts', label: 'Accounts', icon: <UserCog size={18} />, area: 'accounts' },
@@ -180,12 +190,23 @@ export function Layout() {
               <div className="school">{general && session.role === 'SYSTEM_ADMIN' ? 'All schools' : meta.school.name}</div>
             )}
           </div>
-          <span className="synthetic-pill" title={`${meta.note} English only. No biometric data is shown or stored here.`}>
-            Synthetic data
-          </span>
-          <span className="muted small as-of">Data as of {fmtLong(meta.asOf(session.termId))}</span>
+          {liveHere ? (
+            <>
+              <span className="live-pill" title="Attendance synced from the schools' devices through the hub. No biometric data is shown or stored here.">
+                Live data
+              </span>
+              {liveStatus?.asOf && <span className="muted small as-of">Registers up to {fmtLong(liveStatus.asOf)}</span>}
+            </>
+          ) : (
+            <>
+              <span className="synthetic-pill" title={`${meta.note} English only. No biometric data is shown or stored here.`}>
+                Synthetic data
+              </span>
+              <span className="muted small as-of">Data as of {fmtLong(meta.asOf(session.termId))}</span>
+            </>
+          )}
           <div className="spacer" />
-          {showTerm && (
+          {showTerm && !liveHere && (
           <label className="field">
             <span className="visually-hidden">Term</span>
             <select className="select" value={prefs.termId} onChange={(e) => setTerm(e.target.value)}>
@@ -206,7 +227,16 @@ export function Layout() {
           </div>
         </header>
         <main className="content">
-          <Outlet />
+          {liveQuery.isError && !liveStatus && LIVE_PAGES.some((p) => loc.pathname.startsWith(p)) ? (
+            <div className="card empty" role="alert">
+              Can't check this school's registers right now: {(liveQuery.error as Error).message}{' '}
+              <button className="btn" onClick={() => void liveQuery.refetch()}>
+                Try again
+              </button>
+            </div>
+          ) : (
+            <Outlet />
+          )}
         </main>
       </div>
     </div>

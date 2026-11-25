@@ -10,10 +10,15 @@ npm run dev        # http://localhost:5173
 npm run build      # production build in dist/
 ```
 
+> Signed-in accounts, mirrored registers and analytics come from the API in `server/`
+> (`npm run dev:all`, with `server/.env` filled in from `server/.env.example`). Until a school
+> has synced a register, its pages show the synthetic demo data and say so.
+
 ## Pages
 
 | Page | Roles | Requirement |
 |---|---|---|
+| Insights | head teacher, class teacher, administrators | FR-07, FR-08, NFR-03 |
 | Early warning (home) | all | FR-07, FR-08, NFR-03 |
 | School overview | head teacher, class teacher, admin | FR-08 |
 | Classes / class register | head teacher, admin; class teacher sees own class | FR-08 |
@@ -26,6 +31,25 @@ npm run build      # production build in dist/
 | Audit log | head teacher (corrections, rule changes), admin (all) | FR-10 |
 
 Use **View as** in the top bar to preview each role.
+
+## Insights
+
+Rule-based statistics over synced registers. There is **no machine learning or language
+model**, and nothing is sent to an outside service.
+
+- **Findings** (`server/analytics/detectors/`): changes in attendance, learners who need
+  follow-up, and problems with the data itself. Each has a chart, a suggested action, how it
+  was worked out, and a follow-up shared across the school.
+- **Ask the registers** (`server/analytics/explore.mjs`): set questions with a class, a
+  period and what-if sliders. The chosen question and settings are in the URL.
+- **Access:** counsellors are refused. A class teacher sees their own class only; a school-wide
+  check that involves their class is cut down to their part and is read-only (`teacherScope.mjs`).
+- The analytics run after each sync and at least every 30 minutes (`engine.mjs`).
+
+`npm run test:server` runs the tests on an in-memory database. `npm run db:demo` writes
+simulated registers with planted patterns to the configured database, and
+`npm run db:demo -- --clear` removes them. Passing tests show the rules behave as written,
+not that they are accurate for a real school.
 
 ## How it is put together
 

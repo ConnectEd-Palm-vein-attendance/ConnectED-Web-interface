@@ -2452,3 +2452,40 @@ th.r .th-sort {
 .dt-panel.left {
   min-width: min(320px, 88vw);
 }
+
+/* ---------------------------------------------------------------- live insights */
+/* ---------------------------------------------------------------- live vs demo data */
+.live-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--present-bg);
+  color: var(--present-ink);
+  border: 1px solid var(--present-bd);
+}
+.source-note {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+}
+.source-note svg {
+  flex: none;
+  margin-top: 2px;
+}
+.source-line svg {
+  vertical-align: -2px;
+  margin-right: 2px;
+}
+/* a day the class register never arrived: hatched, so it can't be read as absence */
+.cell.no-register,
+.register td.no-register .cell {
+  background: repeating-linear-gradient(135deg, transparent 0 3px, var(--hairline) 3px 4px);
+  border: 1px dashed var(--hairline);
+}
+.register th.no-register {
+  color: var(--absent-bd);
+}

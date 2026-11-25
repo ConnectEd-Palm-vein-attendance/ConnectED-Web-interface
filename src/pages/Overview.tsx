@@ -5,19 +5,35 @@ import { can } from '../data/roles'
 import { useSession } from '../state/session'
 import { axisProps, Card, ChartCard, Loaded, PageHead, Tile, Tip, useApi } from '../components/ui'
 import { DataTable } from '../components/DataTable'
+import { InsightsPanel } from '../components/InsightsPanel'
+import { DemoNote } from '../components/LiveBits'
+import { useLive } from '../data/live'
+import LiveOverview from './live/LiveOverview'
 import { fmtDay, fmtLong, fmtShort, pct, pctTicks, pp, REASON_LABEL } from '../lib/format'
 import type { ReasonCode } from '../data/types'
 
 export default function Overview() {
+  const { session } = useSession()
+  const live = useLive(session)
+  return (
+    <>
+      <PageHead
+        title={session.role === 'CLASS_TEACHER' ? 'Class overview' : 'School overview'}
+        sub={session.role === 'CLASS_TEACHER' ? 'Your class at a glance.' : 'Attendance across all classes, and what needs attention.'}
+      />
+      <InsightsPanel role={session.role} schoolId={session.schoolId} live={live === true} />
+      {live === 'loading' ? <div className="card empty">Loading…</div> : live ? <LiveOverview /> : <DemoOverview />}
+    </>
+  )
+}
+
+function DemoOverview() {
   const { session, rules } = useSession()
   const q = useApi(['overview', session, rules], () => getOverview(session, rules))
 
   return (
     <>
-      <PageHead
-        title="School overview"
-        sub={session.role === 'CLASS_TEACHER' ? 'Your class at a glance.' : 'Attendance across all classes, from the curated daily facts.'}
-      />
+      <DemoNote />
       <Loaded q={q}>
         {(o) => {
           const delta = o.prevRate !== null ? o.termRate - o.prevRate : null

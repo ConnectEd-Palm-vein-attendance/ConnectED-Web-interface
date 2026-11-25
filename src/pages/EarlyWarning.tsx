@@ -6,10 +6,29 @@ import { useSession } from '../state/session'
 import { Card, Loaded, PageHead, StatusLegend, Strip, Tile, useApi } from '../components/ui'
 import { DataTable } from '../components/DataTable'
 import { fmtDay, fmtLong, pct } from '../lib/format'
+import { DemoNote } from '../components/LiveBits'
+import { useLive } from '../data/live'
+import LiveEarlyWarning from './live/LiveEarlyWarning'
 
 const FOLLOW_LABEL: Record<FollowUp, string> = { NEW: 'New', CONTACTED: 'Guardian contacted', RESOLVED: 'Resolved' }
 
 export default function EarlyWarning() {
+  const { session } = useSession()
+  const live = useLive(session)
+  if (live === 'loading') return <div className="card empty">Loading…</div>
+  if (!live) return <DemoEarlyWarning />
+  return (
+    <>
+      <PageHead
+        title="Early warning"
+        sub={<>Learners the absence rules flag, from synced registers.{session.role === 'CLASS_TEACHER' && ' Showing your class only.'}</>}
+      />
+      <LiveEarlyWarning />
+    </>
+  )
+}
+
+function DemoEarlyWarning() {
   const { session, rules, followUps, setFollowUp } = useSession()
   const meta = getMeta(session.schoolId)
   const q = useApi(['flags', session, rules], () => listFlags(session, rules))
@@ -29,6 +48,7 @@ export default function EarlyWarning() {
           </>
         }
       />
+      <DemoNote />
       <Loaded q={q}>
         {(flags) => {
           const high = flags.filter((f) => f.severity === 'HIGH').length

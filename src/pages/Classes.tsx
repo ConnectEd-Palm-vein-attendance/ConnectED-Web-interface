@@ -5,14 +5,28 @@ import { useSession } from '../state/session'
 import { Card, Loaded, PageHead, useApi } from '../components/ui'
 import { DataTable } from '../components/DataTable'
 import { pct } from '../lib/format'
+import { DemoNote } from '../components/LiveBits'
+import { useLive } from '../data/live'
+import LiveClasses from './live/LiveClasses'
 
 export default function Classes() {
+  const { session } = useSession()
+  const live = useLive(session)
+  return (
+    <>
+      <PageHead title="Classes" sub="Open a class to see its daily register and each learner's pattern." />
+      {live === 'loading' ? <div className="card empty">Loading…</div> : live ? <LiveClasses /> : <DemoClasses />}
+    </>
+  )
+}
+
+function DemoClasses() {
   const { session, rules } = useSession()
   const meta = getMeta(session.schoolId)
   const q = useApi(['report', session, rules], () => getTermReport(session, rules))
   return (
     <>
-      <PageHead title="Classes" sub="Open a class to see its daily register and each learner's pattern." />
+      <DemoNote />
       <Loaded q={q}>
         {(r) => (
           <Card>
