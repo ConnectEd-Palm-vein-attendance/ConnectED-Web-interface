@@ -12,6 +12,8 @@
  *  - Every upsert is guarded (higher `version` / newer `synced_at` wins), so re-applying a
  *    page, or two pulls overlapping, changes nothing.
  *  - Directory first, then attendance, so a mark never arrives for a learner we haven't seen.
+ *  - A school's checkpoints belong to the source that wrote them (sync hub or AppSync). Another
+ *    source is refused until the mirror is cleared: its versions and cursors mean something else.
  */
 const PAGE = 500
 const MAX_PAGES = 400 // per feed per run; the next run continues from the checkpoint
@@ -84,9 +86,13 @@ async function applyClasses(t, schoolId, classes) {
   )
 }
 
-/** Attendance: one row per (school, date, learner); the row with the newer `synced_at` wins. */
-export async function applyAttendance(t, schoolId, rows) {
+/**
+ * Attendance: one row per (school, date, learner). The row with the newer `synced_at` wins; with
+ * `newestCapture` (AppSync, which itself keeps the latest mark) the one with the newer `captured_at`.
+ */
+export async function applyAttendance(t, schoolId, rows, { newestCapture = false } = {}) {
   if (rows.length === 0) return 0
+  const newer = newestCapture ? 'captured_at' : 'synced_at'
   const r = await t.query(
     `INSERT INTO attendance_records (school_id, date, student_id, class_id, status, reason_code, capture_method, captured_at, synced_at, client_mutation_id, capture_device_id, sync_attempt_count)
      SELECT $1, x.date, x.student_id, x.class_id, x.status, x.reason_code, x.capture_method, x.captured_at, x.synced_at, x.client_mutation_id, x.capture_device_id, COALESCE(x.sync_attempt_count, 0)
@@ -95,7 +101,7 @@ export async function applyAttendance(t, schoolId, rows) {
        class_id = EXCLUDED.class_id, status = EXCLUDED.status, reason_code = EXCLUDED.reason_code, capture_method = EXCLUDED.capture_method,
        captured_at = EXCLUDED.captured_at, synced_at = EXCLUDED.synced_at, client_mutation_id = EXCLUDED.client_mutation_id,
        capture_device_id = EXCLUDED.capture_device_id, sync_attempt_count = EXCLUDED.sync_attempt_count
-     WHERE EXCLUDED.synced_at > attendance_records.synced_at`,
+     WHERE EXCLUDED.${newer} > attendance_records.${newer}`,
     [schoolId, JSON.stringify(rows)],
   )
   // Tell the analytics which days to re-summarise; same transaction, so it can't be missed.
@@ -182,7 +188,7 @@ async function syncAttendance(db, hub, web, hubId) {
   for (let i = 0; i < MAX_PAGES; i++) {
     const page = await hub.get(`/internal/v1/schools/${hubId}/attendance/changes?limit=${PAGE}${cp ? `&cursor=${encodeURIComponent(cp)}` : ''}`)
     n += await db.tx(async (t) => {
-      const c = await applyAttendance(t, web, page.records)
+      const c = await applyAttendance(t, web, page.records, { newestCapture: hub.newestCaptureWins })
       if (page.next_cursor) await setCheckpoint(t, web, 'attendance', page.next_cursor)
       return c
     })
@@ -214,9 +220,34 @@ const FEEDS = [
   ['batches', syncBatches],
 ]
 
+/** Which source wrote a checkpoint. AppSync's cursors say so; any other is the sync hub's. */
+export function cursorSource(cursor) {
+  if (cursor === 'appsync') return 'AppSync'
+  try {
+    if (JSON.parse(Buffer.from(cursor, 'base64url').toString('utf8'))?.v === 'appsync') return 'AppSync'
+  } catch {
+    /* not AppSync's */
+  }
+  return 'the sync hub'
+}
+
+/** The other source this school was mirrored from, if any. */
+async function otherSource(db, schoolId, source) {
+  const { rows } = await db.query('SELECT cursor FROM hub_checkpoints WHERE school_id = $1 AND cursor IS NOT NULL', [schoolId])
+  return rows.map((r) => cursorSource(r.cursor)).find((s) => s !== source)
+}
+
 /** Pull every feed for one school. A failing feed is recorded and the others still run. */
 export async function syncSchool(db, hub, school) {
   const out = { school_id: school.school_id, directory: 0, attendance: 0, batches: 0, errors: [] }
+  const source = hub.name ?? 'the sync hub'
+  const other = await otherSource(db, school.school_id, source)
+  if (other) {
+    const message = `This school was mirrored from ${other}. Clear its mirrored rows before pulling from ${source} (see the web README).`
+    out.errors.push(`source: ${message}`)
+    await noteError(db, school.school_id, 'directory', message).catch(() => {})
+    return out
+  }
   for (const [feed, fn] of FEEDS) {
     try {
       out[feed] = await fn(db, hub, school.school_id, school.hub_school_id)

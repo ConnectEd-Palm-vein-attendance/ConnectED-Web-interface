@@ -59,6 +59,9 @@ export function registerLearnerRoutes(app, { db, getHub, requireUser, HttpError 
   /** Send one mutation and mirror the answer. */
   async function mutate(sch, mutation, retryId) {
     const hub = hubOrFail()
+    if (hub.readOnly) {
+      throw new HttpError(409, "Learners can't be added or changed from this dashboard yet while it syncs through the cloud service. Nothing was changed.")
+    }
     // a caller that retries sends the same id, so the hub applies the change once
     const mutationId = typeof retryId === 'string' && UUID.test(retryId) ? retryId : crypto.randomUUID()
     let out

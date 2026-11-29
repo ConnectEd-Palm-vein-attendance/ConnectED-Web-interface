@@ -32,6 +32,80 @@ npm run build      # production build in dist/
 
 Use **View as** in the top bar to preview each role.
 
+## Where the registers come from
+
+The server pulls learners, classes and attendance into its own database (`server/mirror.mjs`) from
+one source, chosen by environment variables in `server/.env`:
+
+- **AWS AppSync** (the phone repo's `infra/appsync/template.yaml`): set `APPSYNC_URL` and
+  `APPSYNC_API_KEY`. When set it is used instead of `HUB_*`; setting only one of the two stops the
+  server at start. The key stays in the server process and is never sent to a browser; never put it in
+  a `VITE_` variable.
+- **The development sync hub**: `HUB_URL` and `HUB_SERVICE_KEY`.
+
+`HUB_SYNC_SECONDS` (default 60) sets how often it pulls. A school is pulled when its
+`schools.hub_school_id` names the school in the source (e.g. `SCH01`); the mapping is the same for
+both.
+
+In AppSync mode:
+
+- Adding, editing, withdrawing and consent changes for learners are **not available from the web
+  yet**; the server answers with an explanation and changes nothing.
+- AppSync keeps no record of delivered batches, so batch counts on **Capture & sync** stay empty.
+- Every pull lists all of a school's learners, and re-reads the last five minutes of attendance (the
+  change index is eventually consistent). Re-reading changes nothing.
+
+- Where two marks exist for a learner and day, the one **captured** later wins.
+- Learner changes are **last-write-wins**: AppSync keeps no edit history and checks no version, so a
+  later change (from a phone) replaces the name, class or admission number whatever was stored.
+- **What was done on the sync hub is not carried over**: edits and withdrawals made from the web, consent,
+  learners added on the web, and attendance that no phone still holds exist only in the hub and in a
+  database mirrored from it. Seeding loads the bundled roster, so such learners show their seeded
+  details (withdrawn ones as active) and web-added ones are missing.
+
+### Switching a database from one source to the other
+
+The server refuses to pull a school whose checkpoints were written by the other source ("This school
+was mirrored from ..."), until its mirrored rows are cleared. Clearing removes the dashboard's copy of
+that school's learners and registers; what the new source does not hold does not come back.
+
+1. **Stop every server that still pulls from the old source into this database** (every deployment and
+   every local `npm run server`, e.g. `fly secrets unset HUB_URL HUB_SERVICE_KEY` on a deployment, then
+   stop it too). Let the new source receive its data first (seed AppSync; sync the phones).
+2. **Back up the database**: create a Neon branch of it, or
+   `pg_dump "<connection string>" -Fc -f web-before-switch.dump`.
+3. In the web database run the block below, listing the schools being switched (web ids). It leaves
+   accounts, `school_rules`, `rule_changes`, `school_calendar`, `insights`, `insight_status` and
+   `insight_events` alone, and keeps a copy of the follow-ups.
+
+```sql
+BEGIN;
+CREATE TABLE switch_insight_status_backup AS TABLE insight_status;
+CREATE TEMP TABLE switching (school_id text) ON COMMIT DROP;
+INSERT INTO switching VALUES ('SCH-0001'), ('SCH-0002'), ('SCH-0003'), ('SCH-0004'), ('SCH-0005');
+DELETE FROM learner_state      WHERE school_id IN (SELECT school_id FROM switching);
+DELETE FROM att_daily          WHERE school_id IN (SELECT school_id FROM switching);
+DELETE FROM att_dirty          WHERE school_id IN (SELECT school_id FROM switching);
+DELETE FROM attendance_records WHERE school_id IN (SELECT school_id FROM switching);
+DELETE FROM sync_batches       WHERE school_id IN (SELECT school_id FROM switching);
+DELETE FROM learners           WHERE school_id IN (SELECT school_id FROM switching);
+DELETE FROM hub_classes        WHERE school_id IN (SELECT school_id FROM switching);
+DELETE FROM hub_checkpoints    WHERE school_id IN (SELECT school_id FROM switching);
+DELETE FROM analytics_runs;
+COMMIT;
+```
+
+4. Start the server with the new source's variables. Wait until the pull has finished and the Insights
+   page shows the data again.
+5. The analytics end a follow-up when its finding disappears, which can happen while the data is
+   refilling. Put those back (a follow-up whose finding really is gone is removed again), then drop the
+   copy:
+
+```sql
+INSERT INTO insight_status SELECT * FROM switch_insight_status_backup ON CONFLICT (key) DO NOTHING;
+DROP TABLE switch_insight_status_backup;
+```
+
 ## Insights
 
 Rule-based statistics over synced registers. There is **no machine learning or language

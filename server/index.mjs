@@ -12,6 +12,7 @@ import { CREATABLE_ROLES } from '../src/data/roles.ts'
 import { passwordProblem } from '../src/auth/policy.ts'
 import { hashPassword, pool, db, sha256, tempPassword, verifyPassword } from './lib.mjs'
 import { hubFromEnv } from './hub.mjs'
+import { appsyncFromEnv } from './appsync.mjs'
 import { startSyncLoop } from './mirror.mjs'
 import { registerLearnerRoutes } from './learners.mjs'
 import { registerAnalyticsRoutes } from './analytics/routes.mjs'
@@ -272,7 +273,8 @@ app.post('/api/accounts/:id/reset-password', requireUser(), needManager, async (
 })
 
 // ---------------------------------------------------------------- learners + sync with the hub
-const hub = hubFromEnv()
+// AppSync, when its variables are set, replaces the sync hub
+const hub = appsyncFromEnv() ?? hubFromEnv()
 registerLearnerRoutes(app, { db, getHub: () => hub, requireUser, HttpError })
 
 // ---------------------------------------------------------------- analytics: insights, drill-down, calendar
@@ -298,8 +300,8 @@ app.listen(port, () => {
   console.log(`ConnectEd API on http://localhost:${port}`)
   if (hub) {
     startSyncLoop(db, hub, { intervalMs: Number(process.env.HUB_SYNC_SECONDS ?? 60) * 1000 })
-    console.log('Pulling from the sync hub every', process.env.HUB_SYNC_SECONDS ?? 60, 'seconds.')
-  } else console.warn('HUB_URL / HUB_SERVICE_KEY not set: learner sync is off.')
+    console.log(`Pulling from ${hub.name ?? 'the sync hub'} every`, process.env.HUB_SYNC_SECONDS ?? 60, 'seconds.')
+  } else console.warn('Neither APPSYNC_URL / APPSYNC_API_KEY nor HUB_URL / HUB_SERVICE_KEY is set: learner sync is off.')
   // runs schools whose attendance changed, and refreshes every school at least every 30 minutes
   startAnalyticsLoop(db)
 })
